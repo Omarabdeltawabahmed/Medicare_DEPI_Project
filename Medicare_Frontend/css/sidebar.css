@@ -152,8 +152,50 @@ body {
 .app-sidebar a:focus-visible,
 .app-sidebar button:focus-visible,
 .app-topbar button:focus-visible {
-  outline: 3px solid #f5a524;
+  outline: 3px solid #0b3c6f;
   outline-offset: 2px;
+}
+html[data-theme="dark"] .app-sidebar a:focus-visible,
+html[data-theme="dark"] .app-sidebar button:focus-visible,
+html[data-theme="dark"] .app-topbar button:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Chatbot suggestion chips horizontal scroll styling */
+.mc-chat-chips {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 8px !important;
+  padding-bottom: 6px !important;
+  scroll-behavior: smooth !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 165, 190, 0.45) transparent;
+}
+.mc-chat-chips::-webkit-scrollbar {
+  height: 4px !important;
+  display: block !important;
+}
+.mc-chat-chips::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mc-chat-chips::-webkit-scrollbar-thumb {
+  background: rgba(140, 165, 190, 0.45);
+  border-radius: 999px;
+}
+.mc-chat-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 165, 190, 0.75);
+}
+html[data-theme="dark"] .mc-chat-chips {
+  scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+}
+html[data-theme="dark"] .mc-chat-chips::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+}
+html[data-theme="dark"] .mc-chat-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.65);
 }
 
 /* ---------- top bar + drawer on tablets / phones ---------- */

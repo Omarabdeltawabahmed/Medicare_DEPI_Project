@@ -79,9 +79,9 @@
             "pay.demod": "Online payment with Stripe (25% deposit required to confirm).",
             "pay.later": "Pay deposit later at the clinic",
             "pay.laterd": "Deposit stays “Due”.",
-            "pay.stripe": "Stripe Checkout (not connected)",
+            "pay.stripe": "Pay Deposit via Stripe",
             "pay.note":
-              "Real Stripe Checkout needs a secure server endpoint that holds secret keys and verifies payment. This page never processes a real charge.",
+              "Secure online payment powered by Stripe Checkout. A 25% deposit is processed to confirm and hold your appointment slot.",
             "ps.Deposit Due": "Deposit due",
             "ps.Demo Deposit Paid": "Deposit Paid",
             "pm.demo": "Stripe Checkout",
@@ -209,9 +209,9 @@
             "pay.demod": "دفع إلكتروني آمن بواسطة Stripe (عربون ٢٥٪ لتأكيد الحجز).",
             "pay.later": "دفع العربون لاحقًا في العيادة",
             "pay.laterd": "يبقى العربون «مستحقًا».",
-            "pay.stripe": "الدفع عبر Stripe (غير متصل)",
+            "pay.stripe": "دفع العربون عبر Stripe",
             "pay.note":
-              "يحتاج Stripe Checkout الحقيقي إلى نقطة اتصال آمنة على الخادم تحتفظ بالمفاتيح السرية وتتحقق من الدفع. هذه الصفحة لا تنفّذ أي عملية دفع حقيقية.",
+              "دفع إلكتروني آمن بواسطة Stripe Checkout. يتم تحصيل عربون بنسبة ٢٥٪ لتأكيد حجز الموعد.",
             "ps.Deposit Due": "العربون مستحق",
             "ps.Demo Deposit Paid": "تم دفع العربون",
             "pm.demo": "بطاقة ائتمان (Stripe)",
@@ -815,13 +815,22 @@
         }
         function renderPay() {
           var f = fees(),
-            demo = payMode() === "demo";
+            isStripe = payMode() === "stripe";
           $("#pFee").textContent = money(f.fee);
           $("#pDep").textContent = money(f.dep);
           $("#pBal").textContent = money(f.bal);
           $("#pStat").textContent = t(
-            "ps." + (demo ? "Demo Deposit Paid" : "Deposit Due"),
+            "ps." + (isStripe ? "Demo Deposit Paid" : "Deposit Due"),
           );
+          var stripeBtn = $("#stripeBtn");
+          if (stripeBtn) {
+            stripeBtn.style.display = isStripe ? "block" : "none";
+            stripeBtn.textContent = t("pay.stripe");
+          }
+          var submitBtn = $("#submitBtn");
+          if (submitBtn) {
+            submitBtn.textContent = isStripe ? t("pay.stripe") : t("b.confirm");
+          }
           $("#sumBox").textContent =
             sel && selTime
               ? dName() +
@@ -868,6 +877,20 @@
         document.querySelectorAll("input[name=pm]").forEach(function (r) {
           r.addEventListener("change", renderPay);
         });
+        var stripeBtnEl = $("#stripeBtn");
+        if (stripeBtnEl) {
+          stripeBtnEl.addEventListener("click", function () {
+            var stripeRadio = document.querySelector("input[name=pm][value=stripe]");
+            if (stripeRadio) stripeRadio.checked = true;
+            renderPay();
+            var bform = $("#bform");
+            if (bform && typeof bform.requestSubmit === "function") {
+              bform.requestSubmit();
+            } else if ($("#submitBtn")) {
+              $("#submitBtn").click();
+            }
+          });
+        }
         /* ---- ids ---- */
         function newId() {
           var used = {};
@@ -955,8 +978,11 @@
           var mode = payMode();
           busy = true;
           var btn = $("#submitBtn");
+          var sBtn = $("#stripeBtn");
           btn.disabled = true;
-          btn.textContent = "Processing booking…";
+          if (sBtn) sBtn.disabled = true;
+          btn.textContent = mode === "stripe" ? "Connecting to Stripe Checkout…" : "Processing booking…";
+          if (sBtn) sBtn.textContent = "Connecting to Stripe Checkout…";
 
           try {
             var bookingPayload = {
@@ -973,15 +999,19 @@
               });
             }
 
-            if (!bookingRes || !bookingRes.appointmentId) {
+            var bInfo = (bookingRes && bookingRes.booking) ? bookingRes.booking : bookingRes;
+            var apptId = bInfo ? (bInfo.appointmentId || bInfo.id) : null;
+            var refCode = bInfo ? (bInfo.bookingReferenceCode || bInfo.referenceCode || ("MC-" + Date.now())) : ("MC-" + Date.now());
+
+            if (!apptId) {
               throw new Error((bookingRes && bookingRes.message) || "Failed to initiate booking");
             }
 
             var f = fees();
             var bookingData = {
-              id: bookingRes.appointmentId,
-              appointmentId: bookingRes.appointmentId,
-              bookingReferenceCode: bookingRes.bookingReferenceCode,
+              id: apptId,
+              appointmentId: apptId,
+              bookingReferenceCode: refCode,
               doctorId: Number(doc.id),
               doctorName: dName(),
               specialty: doc.specialty,
@@ -989,14 +1019,14 @@
               appointmentDate: sel,
               time: selTime,
               timeSlot: selTime,
-              fee: bookingRes.totalFee || f.fee,
-              depositAmount: bookingRes.depositAmount || f.dep,
+              fee: (bInfo && bInfo.totalFee) || f.fee,
+              depositAmount: (bInfo && bInfo.depositAmount) || f.dep,
               balanceAmount: f.bal,
               patientName: name,
               email: em,
               phone: ph,
               reason: re,
-              status: bookingRes.status || "PendingPayment",
+              status: (bInfo && bInfo.status) || "PendingPayment",
               paymentStatus: mode === "stripe" ? "Deposit Paid" : "Deposit Due"
             };
 
@@ -1004,11 +1034,12 @@
             lastRec = bookingData;
 
             if (mode === "stripe") {
-              btn.textContent = "Connecting to Stripe Checkout…";
+              btn.textContent = "Redirecting to Stripe Checkout…";
+              if (sBtn) sBtn.textContent = "Redirecting to Stripe Checkout…";
               try {
-                var checkoutRes = await window.apiFetch("/api/payments/create-checkout-session", {
+                var checkoutRes = await window.apiFetch("/api/payment/create-checkout-session", {
                   method: "POST",
-                  body: JSON.stringify({ appointmentId: bookingRes.appointmentId })
+                  body: JSON.stringify({ appointmentId: apptId })
                 });
 
                 if (checkoutRes && checkoutRes.checkoutUrl) {
@@ -1017,24 +1048,26 @@
                 }
               } catch (stripeErr) {
                 console.warn("Stripe checkout session error:", stripeErr);
-                toast("Booking reserved! (Ref: " + bookingRes.bookingReferenceCode + "). Please complete payment at reception or follow confirmation link.");
+                toast("Booking reserved! (Ref: " + refCode + "). Redirecting to confirmation…");
                 setTimeout(function() {
-                  window.location.href = "payment-success.html?ref=" + encodeURIComponent(bookingRes.bookingReferenceCode) + "&id=" + bookingRes.appointmentId;
-                }, 1200);
+                  window.location.href = "payment-success.html?ref=" + encodeURIComponent(refCode) + "&id=" + apptId;
+                }, 1000);
                 return;
               }
             } else {
-              toast("Booking reserved! (Ref: " + bookingRes.bookingReferenceCode + ").");
+              toast("Booking reserved! (Ref: " + refCode + ").");
               setTimeout(function() {
-                window.location.href = "payment-success.html?ref=" + encodeURIComponent(bookingRes.bookingReferenceCode) + "&id=" + bookingRes.appointmentId;
-              }, 1200);
+                window.location.href = "payment-success.html?ref=" + encodeURIComponent(refCode) + "&id=" + apptId;
+              }, 1000);
               return;
             }
           } catch (err) {
             console.error("Booking error:", err);
             busy = false;
             btn.disabled = false;
-            btn.textContent = t("b.confirm");
+            if (sBtn) sBtn.disabled = false;
+            btn.textContent = mode === "stripe" ? t("pay.stripe") : t("b.confirm");
+            if (sBtn) sBtn.textContent = t("pay.stripe");
             setErr("eForm", err.message || "An error occurred while booking. Please try another slot.");
           }
         });

@@ -27,6 +27,8 @@ public class ApplicationDbContext
 
     public DbSet<ErrorLog> ErrorLogs { get; set; }
 
+    public DbSet<ClinicSetting> ClinicSettings { get; set; }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

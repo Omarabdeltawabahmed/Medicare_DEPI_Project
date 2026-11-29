@@ -377,6 +377,42 @@
       b.addEventListener("click", function () { submit(c); });
       chips.appendChild(b);
     });
+    bindDragScroll(chips);
+  }
+
+  function bindDragScroll(el) {
+    if (!el || el.__dragScrollBound) return;
+    el.__dragScrollBound = true;
+    var isDown = false, startX = 0, scrollLeft = 0, moved = false;
+    el.addEventListener("mousedown", function (e) {
+      if (e.button !== 0) return;
+      isDown = true;
+      moved = false;
+      startX = e.pageX - el.offsetLeft;
+      scrollLeft = el.scrollLeft;
+      el.style.cursor = "grabbing";
+      el.style.userSelect = "none";
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!isDown) return;
+      var x = e.pageX - el.offsetLeft;
+      var walk = (x - startX) * 1.5;
+      if (Math.abs(walk) > 4) moved = true;
+      el.scrollLeft = scrollLeft - walk;
+    });
+    window.addEventListener("mouseup", function () {
+      if (!isDown) return;
+      isDown = false;
+      el.style.cursor = "";
+      el.style.removeProperty("user-select");
+    });
+    el.addEventListener("click", function (e) {
+      if (moved) {
+        e.preventDefault();
+        e.stopPropagation();
+        moved = false;
+      }
+    }, true);
   }
 
   /* ---------------- actions ---------------- */
