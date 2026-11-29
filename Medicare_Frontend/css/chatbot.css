@@ -214,13 +214,39 @@
 /* suggestion chips */
 .mc-chat-chips {
   display: flex;
-  gap: 6px;
-  padding: 8px 12px 0;
+  flex-wrap: nowrap;
   overflow-x: auto;
+  gap: 8px;
+  padding: 8px 12px 6px;
   background: var(--cb-bg);
-  scrollbar-width: none;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 165, 190, 0.45) transparent;
 }
-.mc-chat-chips::-webkit-scrollbar { display: none; }
+.mc-chat-chips::-webkit-scrollbar {
+  height: 4px;
+  display: block;
+}
+.mc-chat-chips::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mc-chat-chips::-webkit-scrollbar-thumb {
+  background: rgba(140, 165, 190, 0.45);
+  border-radius: 999px;
+}
+.mc-chat-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 165, 190, 0.75);
+}
+html[data-theme="dark"] .mc-chat-chips {
+  scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+}
+html[data-theme="dark"] .mc-chat-chips::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+}
+html[data-theme="dark"] .mc-chat-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.65);
+}
 .mc-chat-chips button {
   flex: none;
   padding: 6px 12px;
@@ -255,8 +281,14 @@
   color: var(--cb-tx);
   font: inherit;
   resize: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.mc-chat-form textarea:focus { outline: 0; border-color: var(--cb-p); box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.18); }
+.mc-chat-form textarea:hover { border-color: #0b3c6f; }
+.mc-chat-form textarea:focus,
+.mc-chat-form textarea:focus-visible { outline: none; border-color: #072b52; box-shadow: 0 0 0 3.5px rgba(11, 60, 111, 0.18); }
+html[data-theme="dark"] .mc-chat-form textarea:hover { border-color: #38bdf8; }
+html[data-theme="dark"] .mc-chat-form textarea:focus,
+html[data-theme="dark"] .mc-chat-form textarea:focus-visible { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24); }
 .mc-chat-send {
   display: grid;
   place-items: center;
@@ -276,7 +308,10 @@
 
 .mc-chat button:focus-visible,
 .mc-chat textarea:focus-visible,
-.mc-chat a:focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
+.mc-chat a:focus-visible { outline: 3px solid #0b3c6f; outline-offset: 2px; }
+html[data-theme="dark"] .mc-chat button:focus-visible,
+html[data-theme="dark"] .mc-chat textarea:focus-visible,
+html[data-theme="dark"] .mc-chat a:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
 
 .mc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

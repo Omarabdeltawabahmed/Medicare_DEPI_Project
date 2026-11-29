@@ -114,7 +114,8 @@
           <input type="search" id="dSearch" data-ph="phDoc" /><select
             id="dSpec"
           ></select
-          ><button type="button" id="addDoc" data-i="addDoc"></button>
+          ><button type="button" id="addDoc" data-i="addDoc"></button
+          ><button type="button" id="resetDoctorFilterBtn" class="s" data-i="resetFilter">Reset Filter</button>
         </div>
         <div class="tw">
           <table>
@@ -358,11 +359,48 @@
         </div>
       </div>
 
+      <!-- Delete Specialty Confirmation Modal -->
+      <div id="deleteSpecModal" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;">
+        <div class="card" style="max-width:440px;width:100%;background:var(--bg-card, #fff);border-radius:12px;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--border-color,#e2e8f0);padding-bottom:10px;">
+            <h3 style="margin:0;color:#0b3c6f;font-size:1.15rem;font-weight:700;">Delete Specialty</h3>
+            <button type="button" class="s sm" id="closeDeleteSpecModal" style="padding:4px 8px;cursor:pointer;">✕</button>
+          </div>
+          <p id="deleteSpecMsg" style="margin:0 0 20px;font-size:0.95rem;color:var(--tx,#1e293b);line-height:1.5;">
+            Are you sure you want to delete this specialty?
+          </p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" class="s" id="cancelDeleteSpecBtn">Cancel</button>
+            <button type="button" class="dg" id="confirmDeleteSpecBtn" style="background:#c0392b;color:#fff;border-color:#c0392b;">Confirm Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clear Logs Confirmation Modal -->
+      <div id="clearLogsModal" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;">
+        <div class="card" style="max-width:440px;width:100%;background:var(--bg-card, #fff);border-radius:12px;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--border-color,#e2e8f0);padding-bottom:10px;">
+            <h3 style="margin:0;color:#0b3c6f;font-size:1.15rem;font-weight:700;">Clear Error Logs</h3>
+            <button type="button" class="s sm" id="closeClearLogsModal" style="padding:4px 8px;cursor:pointer;">✕</button>
+          </div>
+          <p id="clearLogsMsg" style="margin:0 0 20px;font-size:0.95rem;color:var(--tx,#1e293b);line-height:1.5;">
+            Are you sure you want to permanently clear all system error logs from the database?
+          </p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" class="s" id="cancelClearLogsBtn">Cancel</button>
+            <button type="button" class="dg" id="confirmClearLogsBtn" style="background:#c0392b;color:#fff;border-color:#c0392b;">Clear All Logs</button>
+          </div>
+        </div>
+      </div>
+
       <!-- System Error Logs Viewer -->
       <section class="card" id="logsSec" style="margin-top:24px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <h2 style="margin:0;">System Error Logs</h2>
-          <button type="button" class="s sm" id="refreshLogsBtn">Refresh Logs</button>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="s sm" id="refreshLogsBtn" data-i="refLogs">Refresh Logs</button>
+            <button type="button" class="s sm dg" id="clearLogsBtn" data-i="clearLogs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;">Clear Logs</button>
+          </div>
         </div>
         <p class="note">Real-time system exceptions and fallback logs recorded in SQL Server.</p>
         <div class="tw">
@@ -402,6 +440,12 @@
         <label
           ><span data-i="exp"></span
           ><input id="fExp" type="number" min="0" step="1"
+        /></label>
+        <label
+          ><span>Working Days</span><input id="fDays" placeholder="SUN,MON,TUE,WED,THU"
+        /></label>
+        <label
+          ><span>Working Hours</span><input id="fHours" placeholder="09:00-17:00"
         /></label>
         <label class="w"
           ><span data-i="bio"></span><textarea id="fBio" rows="3"></textarea>

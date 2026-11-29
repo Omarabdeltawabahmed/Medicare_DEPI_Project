@@ -51,6 +51,7 @@
           phDoc: "Search doctor name…",
           allSpec: "All specialties",
           addDoc: "Add Doctor",
+          resetFilter: "Reset Filter",
           editDoc: "Edit Doctor",
           name: "Name",
           spec: "Specialty",
@@ -156,6 +157,11 @@
           sErrDep: "Deposit must be between 0 and 100.",
           sStore: "Storage error: changes could not be saved.",
           sRef: "Data refreshed.",
+          refLogs: "Refresh Logs",
+          clearLogs: "Clear Logs",
+          sRefLogs: "Logs refreshed.",
+          sClearLogs: "System error logs cleared.",
+          cfClearLogs: "Are you sure you want to permanently clear all system error logs from the database?",
           emptyDoc: "No doctors found.",
           emptyPat: "No patients found.",
           emptyAp: "No appointments found.",
@@ -193,6 +199,7 @@
           phDoc: "ابحث باسم الطبيب…",
           allSpec: "كل التخصصات",
           addDoc: "إضافة طبيب",
+          resetFilter: "إعادة تعيين التصفية",
           editDoc: "تعديل الطبيب",
           name: "الاسم",
           spec: "التخصص",
@@ -298,6 +305,11 @@
           sErrDep: "يجب أن يكون العربون بين 0 و100.",
           sStore: "خطأ في التخزين: تعذر حفظ التغييرات.",
           sRef: "تم تحديث البيانات.",
+          refLogs: "تحديث السجلات",
+          clearLogs: "مسح السجلات",
+          sRefLogs: "تم تحديث السجلات.",
+          sClearLogs: "تم مسح سجلات أخطاء النظام بنجاح.",
+          cfClearLogs: "هل أنت متأكد من مسح جميع سجلات أخطاء النظام نهائيًا من قاعدة البيانات؟",
           emptyDoc: "لا يوجد أطباء.",
           emptyPat: "لا يوجد مرضى.",
           emptyAp: "لا توجد مواعيد.",
@@ -440,7 +452,8 @@
           return isNaN(n) ? 0 : n;
         }
         function dName(d) {
-          return d.name || d.doctorName || "";
+          if (!d) return "";
+          return d.name || d.fullName || d.doctorName || "";
         }
         function spName(n) {
           var s = specs.filter(function (x) {
@@ -549,11 +562,15 @@
             e.placeholder = t(e.getAttribute("data-ph"));
           });
           $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
+          if ($("refreshLogsBtn")) {
+            $("refreshLogsBtn").textContent = t("refLogs");
+          }
+          if ($("clearLogsBtn")) {
+            $("clearLogsBtn").textContent = t("clearLogs");
+          }
           document.title = "MediCare – " + t("title");
           renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+          loadLiveAll();
         }
         /* selects */
         function fillSpecSelects() {
@@ -835,21 +852,69 @@
             }).length +
             " / " +
             docs.length;
-          $("kPat").textContent = patients().length;
+          var validPats = realPatients.length > 0
+            ? realPatients
+            : patients().filter(function (p) {
+                return (p.name || "").toLowerCase().indexOf("sample patient") === -1;
+              });
+          $("kPat").textContent = validPats.length;
           $("kAppt").textContent = aps.filter(function (a) {
             return String(a.date || "").indexOf(nowYM()) === 0;
           }).length;
           $("kRev").textContent = "≈ " + fmt(revenue());
         }
         /* doctors */
+        function stripDocPrefix(name) {
+          if (!name) return "";
+          return String(name).replace(/^(?:dr\.|dr|د\.|د)\s*/i, "").trim().toLowerCase();
+        }
+        function doctorMatchesSearch(d, rawQ, sp) {
+          if (sp && d.specialty !== sp) return false;
+          if (!rawQ) return true;
+          var q = rawQ.trim().toLowerCase();
+          if (!q) return true;
+
+          // If query is just "dr." or "dr" or "د."
+          if (/^(?:dr\.|dr|د\.|د)\s*$/i.test(q)) return true;
+
+          var cleanQ = stripDocPrefix(q);
+          var docName = dName(d);
+          var rawName = String(docName).toLowerCase();
+          var cleanName = stripDocPrefix(docName);
+
+          // ID match
+          if (String(d.id || "").toLowerCase() === q) return true;
+
+          // Multi-word raw query (e.g. "Dr. Ahmed" or "Ahmed Mansour")
+          if (q.indexOf(" ") > -1) {
+            if (rawName.indexOf(q) > -1 || (cleanQ && cleanName.indexOf(cleanQ) > -1)) return true;
+          }
+
+          // Single-letter or single-word query
+          if (cleanQ) {
+            // 1. Starts-with full clean name (e.g., "Ahmed Mansour" starts with "a")
+            if (cleanName.indexOf(cleanQ) === 0) return true;
+
+            // 2. Starts-with any word in clean name (e.g., "Ali" in "Nourhan Ali")
+            var words = cleanName.split(/\s+/);
+            for (var w = 0; w < words.length; w++) {
+              if (words[w].indexOf(cleanQ) === 0) return true;
+            }
+
+            // 3. Substring match for queries of 3+ characters (not single letter)
+            if (cleanQ.length >= 3 && cleanName.indexOf(cleanQ) > -1) return true;
+          }
+
+          // Multi-letter raw match (only if 3+ characters, never for single letter)
+          if (q.length >= 3 && rawName.indexOf(q) > -1) return true;
+
+          return false;
+        }
         function renderDocs() {
-          var q = $("dSearch").value.trim().toLowerCase(),
-            sp = $("dSpec").value;
+          var rawQ = $("dSearch") ? $("dSearch").value : "",
+            sp = $("dSpec") ? $("dSpec").value : "";
           var list = docs.filter(function (d) {
-            return (
-              (!q || dName(d).toLowerCase().indexOf(q) > -1) &&
-              (!sp || d.specialty === sp)
-            );
+            return doctorMatchesSearch(d, rawQ, sp);
           });
           $("docBody").innerHTML = list.length
             ? list
@@ -897,6 +962,17 @@
         }
         async function setAppr(id, st) {
           var isAppr = (st === "Approved");
+          var docIndex = docs.findIndex(function (d) {
+            return String(d.id) === String(id);
+          });
+          if (docIndex >= 0) {
+            docs[docIndex].approvalStatus = st;
+            docs[docIndex].approved = isAppr;
+            docs[docIndex].isApproved = isAppr;
+            renderDocs();
+            renderKpi();
+            sv(K.doc, docs);
+          }
           if (window.apiFetch) {
             try {
               await window.apiFetch('/api/admin/doctors/' + id + '/approve', {
@@ -908,22 +984,9 @@
               return;
             } catch (err) {
               console.warn("Could not update approval via API:", err);
+              toast("error", (err && err.message) || "Failed to update doctor status.");
+              await loadLiveAdminDoctors();
             }
-          }
-          var i = docs.findIndex(function (d) {
-            return String(d.id) === String(id);
-          });
-          if (i < 0) return;
-          docs[i] = Object.assign({}, docs[i], {
-            approvalStatus: st,
-            approved: isAppr,
-          });
-          if (sv(K.doc, docs)) {
-            toast("success", t(st === "Approved" ? "sApproved" : "sRejected"));
-            renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
           }
         }
         $("docBody").addEventListener("click", function (e) {
@@ -931,9 +994,8 @@
           if (!b) return;
           var id = b.dataset.id;
           if (b.dataset.a === "appr") setAppr(id, "Approved");
-          else if (b.dataset.a === "rej") {
-            if (confirm(t("cfReject"))) setAppr(id, "Rejected");
-          } else if (b.dataset.a === "edit") openDoc(id);
+          else if (b.dataset.a === "rej") setAppr(id, "Rejected");
+          else if (b.dataset.a === "edit") openDoc(id);
         });
         var editing = null;
         function openDoc(id) {
@@ -969,16 +1031,22 @@
           $("fExp").value = d.experience != null ? d.experience : "";
           $("fBio").value = d.bio || d.biography || "";
           $("fAppr").value = id ? appr(d) : "Approved";
+          if ($("fDays")) {
+            $("fDays").value = Array.isArray(d.workingDays)
+              ? d.workingDays.join(",")
+              : (d.workingDays || "SUN,MON,TUE,WED,THU");
+          }
+          if ($("fHours")) {
+            $("fHours").value = d.workingHours || ((d.workStart || "09:00") + "-" + (d.workEnd || "17:00"));
+          }
           if (typeof $("dlg").showModal === "function") $("dlg").showModal();
           else $("dlg").setAttribute("open", "");
         }
-        $("addDoc").onclick = function () {
-          openDoc();
-        };
         $("dlgCancel").onclick = function () {
-          $("dlg").close();
+          if (typeof $("dlg").close === "function") $("dlg").close();
+          else $("dlg").removeAttribute("open");
         };
-        $("docForm").addEventListener("submit", function (e) {
+        $("docForm").addEventListener("submit", async function (e) {
           e.preventDefault();
           var id = $("fId").value.trim(),
             nm = $("fName").value.trim(),
@@ -1000,23 +1068,72 @@
           )
             return toast("error", t("sErrId"));
           var ap = $("fAppr").value,
-            rec = {
-              id: id,
-              name: nm,
-              specialty: sp,
-              fee: fee,
-              rating: rt === "" ? null : parseFloat(rt),
-              experience: ex === "" ? null : parseInt(ex, 10),
-              bio: $("fBio").value.trim(),
-              approvalStatus: ap,
-              approved: ap === "Approved",
-            };
+            isAppr = (ap === "Approved"),
+            days = $("fDays") ? $("fDays").value.trim() : "SUN,MON,TUE,WED,THU",
+            hoursStr = $("fHours") ? $("fHours").value.trim() : "09:00-17:00",
+            hours = hoursStr.split("-"),
+            wStart = (hours[0] && hours[0].trim()) || "09:00",
+            wEnd = (hours[1] && hours[1].trim()) || "17:00";
+
+          var rec = {
+            id: id,
+            name: nm,
+            specialty: sp,
+            fee: fee,
+            consultationFee: fee,
+            rating: rt === "" ? null : parseFloat(rt),
+            experience: ex === "" ? null : parseInt(ex, 10),
+            bio: $("fBio").value.trim(),
+            approvalStatus: ap,
+            approved: isAppr,
+            isApproved: isAppr,
+            workingDays: days.indexOf(",") > -1 ? days.split(",").map(function(s){return s.trim();}) : [days],
+            workingHours: wStart + "-" + wEnd,
+            workStart: wStart,
+            workEnd: wEnd
+          };
+
           if (editing) {
             var i = docs.findIndex(function (d) {
               return String(d.id) === String(editing);
             });
-            docs[i] = Object.assign({}, docs[i], rec);
-          } else
+            if (i >= 0) {
+              docs[i] = Object.assign({}, docs[i], rec);
+            }
+            renderDocs();
+            renderKpi();
+            renderCharts();
+            if (typeof $("dlg").close === "function") $("dlg").close();
+            else $("dlg").removeAttribute("open");
+
+            if (window.apiFetch) {
+              try {
+                await window.apiFetch('/api/admin/doctors/' + editing, {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    fullName: nm,
+                    specialization: sp,
+                    consultationFee: fee,
+                    rating: rt === "" ? null : parseFloat(rt),
+                    experience: ex === "" ? null : parseInt(ex, 10),
+                    bio: $("fBio").value.trim(),
+                    workingDays: days,
+                    workStart: wStart,
+                    workEnd: wEnd,
+                    isApproved: isAppr
+                  })
+                });
+                toast("success", t("sOk"));
+                await loadLiveAdminDoctors();
+                return;
+              } catch (err) {
+                console.warn("Could not save doctor updates via API:", err);
+                toast("error", (err && err.message) || "Error updating doctor.");
+                await loadLiveAdminDoctors();
+                return;
+              }
+            }
+          } else {
             docs.push(
               Object.assign(
                 {
@@ -1030,26 +1147,203 @@
                 rec,
               ),
             );
+            if (typeof $("dlg").close === "function") $("dlg").close();
+            else $("dlg").removeAttribute("open");
+          }
+
           if (sv(K.doc, docs)) {
-            $("dlg").close();
             toast("success", t("sOk"));
             renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+            loadLiveAdminDoctors();
+            loadLiveSpecs();
+            loadLiveLogs();
           }
         });
+
+        /* Add Doctor Modal & Form Handlers */
+        function openAddDoctorModal() {
+          var modal = $("addDoctorModal");
+          if (!modal) return;
+          $("newDocMsg").innerHTML = "";
+          $("newDoctorForm").reset();
+          populateSpecSelects();
+          modal.style.display = "flex";
+        }
+        function closeAddDoctorModal() {
+          var modal = $("addDoctorModal");
+          if (!modal) return;
+          modal.style.display = "none";
+          $("newDocMsg").innerHTML = "";
+        }
+        $("addDoc").onclick = function () {
+          openAddDoctorModal();
+        };
+        var closeAddBtn = $("closeAddDocBtn");
+        if (closeAddBtn) closeAddBtn.onclick = closeAddDoctorModal;
+        var cancelAddBtn = $("cancelAddDoc");
+        if (cancelAddBtn) cancelAddBtn.onclick = closeAddDoctorModal;
+
+        $("newDoctorForm").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          var msg = $("newDocMsg");
+          msg.innerHTML = "";
+
+          var name = $("ndName").value.trim();
+          var email = $("ndEmail").value.trim();
+          var password = $("ndPass").value;
+          var phone = $("ndPhone").value.trim();
+          var spec = $("ndSpec").value;
+          var fee = parseFloat($("ndFee").value) || 350;
+          var limit = parseInt($("ndLimit").value, 10) || 20;
+          var start = $("ndStart").value || "09:00";
+          var end = $("ndEnd").value || "17:00";
+
+          var checkedDays = [];
+          document.querySelectorAll("#ndDays input:checked").forEach(function(cb) {
+            checkedDays.push(cb.value);
+          });
+          var workingDaysStr = checkedDays.join(",") || "SUN,MON,TUE,WED,THU";
+
+          if (!name || !email || !password || !phone || !spec) {
+            msg.innerHTML = '<div style="color:var(--err,#c0392b);font-weight:600;padding:6px 0;">' + esc(t("sErrReq")) + '</div>';
+            return;
+          }
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            msg.innerHTML = '<div style="color:var(--err,#c0392b);font-weight:600;padding:6px 0;">' + esc(t("sErrEmail")) + '</div>';
+            return;
+          }
+          if (password.length < 6) {
+            msg.innerHTML = '<div style="color:var(--err,#c0392b);font-weight:600;padding:6px 0;">Password must be at least 6 characters long.</div>';
+            return;
+          }
+          if (fee <= 0) {
+            msg.innerHTML = '<div style="color:var(--err,#c0392b);font-weight:600;padding:6px 0;">' + esc(t("sErrFee")) + '</div>';
+            return;
+          }
+
+          var submitBtn = $("submitNewDocBtn");
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Creating...";
+          }
+
+          var payload = {
+            fullName: name,
+            email: email,
+            password: password,
+            phoneNumber: phone,
+            specialization: spec,
+            consultationFee: fee,
+            dailyPatientLimit: limit,
+            workingDays: workingDaysStr,
+            workStart: start,
+            workEnd: end,
+            slotDuration: 30
+          };
+
+          if (window.apiFetch) {
+            try {
+              var result = await window.apiFetch('/api/admin/doctors', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+              });
+
+              toast("success", (result && result.message) || t("sOk"));
+              closeAddDoctorModal();
+              await loadLiveAdminDoctors();
+              return;
+            } catch (err) {
+              console.warn("Could not create doctor via API:", err);
+              var errText = "Failed to create doctor.";
+              if (err && err.message) errText = err.message;
+              else if (err && err.errors) {
+                errText = Array.isArray(err.errors) ? err.errors.join(", ") : JSON.stringify(err.errors);
+              }
+              msg.innerHTML = '<div style="color:var(--err,#c0392b);font-weight:600;padding:6px 0;">' + esc(errText) + '</div>';
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Create Doctor";
+              }
+            }
+          } else {
+            var newId = "doc_" + Date.now();
+            docs.push({
+              id: newId,
+              name: name,
+              specialty: spec,
+              fee: fee,
+              consultationFee: fee,
+              dailyPatientLimit: limit,
+              approvalStatus: "Approved",
+              approved: true,
+              isApproved: true,
+              workingDays: checkedDays,
+              workingHours: start + "-" + end,
+              workStart: start,
+              workEnd: end,
+              rating: 5.0,
+              experience: 5
+            });
+            sv(K.doc, docs);
+            toast("success", t("sOk"));
+            closeAddDoctorModal();
+            renderAll();
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Create Doctor";
+            }
+          }
+        });
+
+        /* Reset Doctor Filter Button Handler */
+        var resetDocFilterBtn = $("resetDoctorFilterBtn");
+        if (resetDocFilterBtn) {
+          resetDocFilterBtn.onclick = function () {
+            $("dSearch").value = "";
+            $("dSpec").value = "";
+            renderDocs();
+          };
+        };
         /* schedule */
+        function normalizeDay(day) {
+          if (!day) return "";
+          var s = String(day).trim().toUpperCase();
+          if (s.indexOf("MON") > -1) return "Mon";
+          if (s.indexOf("TUE") > -1) return "Tue";
+          if (s.indexOf("WED") > -1) return "Wed";
+          if (s.indexOf("THU") > -1) return "Thu";
+          if (s.indexOf("FRI") > -1) return "Fri";
+          if (s.indexOf("SAT") > -1) return "Sat";
+          if (s.indexOf("SUN") > -1) return "Sun";
+          return day;
+        }
+
         function loadSched() {
+          var curDocId = $("sDoc").value;
           var d =
             docs.filter(function (x) {
-              return String(x.id) === $("sDoc").value;
+              return String(x.id) === curDocId;
             })[0] || {};
+
+          var docDays = [];
+          if (Array.isArray(d.workingDays)) {
+            docDays = d.workingDays.map(normalizeDay);
+          } else if (typeof d.workingDays === "string" && d.workingDays.trim()) {
+            docDays = d.workingDays.split(",").map(normalizeDay);
+          } else {
+            docDays = ["Sun", "Mon", "Tue", "Wed", "Thu"];
+          }
+
           document.querySelectorAll("#sDays input").forEach(function (c) {
-            c.checked = (d.workingDays || []).indexOf(c.value) > -1;
+            var dayVal = normalizeDay(c.value);
+            c.checked = docDays.some(function (dd) {
+              return dd.toLowerCase() === dayVal.toLowerCase();
+            });
           });
-          $("sStart").value = d.startTime || "09:00";
-          $("sEnd").value = d.endTime || "17:00";
+
+          $("sStart").value = d.workStart || d.startTime || "09:00";
+          $("sEnd").value = d.workEnd || d.endTime || "17:00";
           $("sSlot").value = d.slotDuration || sett.slotDuration || 30;
           var un =
             d.unlimitedCapacity === true ||
@@ -1057,80 +1351,142 @@
             (d.dailyLimit === null && d.unlimitedCapacity);
           $("sCapType").value = un ? "u" : "f";
           $("sCap").value =
-            typeof d.dailyLimit === "number" ? d.dailyLimit : 20;
+            typeof d.dailyLimit === "number" ? d.dailyLimit : (d.dailyPatientLimit || 20);
           $("sCap").disabled = un;
         }
-        $("sDoc").onchange = loadSched;
+
+        $("sDoc").addEventListener("change", loadSched);
+        $("sDoc").addEventListener("input", loadSched);
         $("sCapType").onchange = function () {
           $("sCap").disabled = this.value === "u";
         };
-        $("schedForm").addEventListener("submit", function (e) {
+
+        $("schedForm").addEventListener("submit", async function (e) {
           e.preventDefault();
+          var docId = $("sDoc").value;
           var i = docs.findIndex(function (d) {
-            return String(d.id) === $("sDoc").value;
+            return String(d.id) === docId;
           });
           if (i < 0) return toast("error", t("pickDoc"));
-          var days = [].slice
+
+          var checkedDays = [].slice
               .call(document.querySelectorAll("#sDays input:checked"))
               .map(function (c) {
-                return c.value;
+                return normalizeDay(c.value);
               }),
             st = $("sStart").value,
             en = $("sEnd").value,
             sl = Number($("sSlot").value),
             un = $("sCapType").value === "u",
             cap = Number($("sCap").value);
-          if (!days.length) return toast("error", t("sErrDays"));
+
+          if (!checkedDays.length) return toast("error", t("sErrDays"));
           if (!st || !en || st >= en) return toast("error", t("sErrTime"));
           if (!(sl > 0) || !isFinite(sl)) return toast("error", t("sErrSlot"));
           if (!un && (!Number.isInteger(cap) || cap < 1))
             return toast("error", t("sErrCap"));
+
+          var daysStrUpper = checkedDays.map(function (d) { return d.toUpperCase(); }).join(",");
+
           docs[i] = Object.assign({}, docs[i], {
-            workingDays: days,
+            workingDays: checkedDays,
+            workStart: st,
+            workEnd: en,
             startTime: st,
             endTime: en,
+            workingHours: st + "-" + en,
             slotDuration: sl,
             unlimitedCapacity: un,
             dailyLimit: un ? null : cap,
+            dailyPatientLimit: un ? null : cap,
           });
-          if (sv(K.doc, docs)) {
-            toast("success", t("sOk"));
-            renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+          sv(K.doc, docs);
+
+          if (window.apiFetch) {
+            try {
+              await window.apiFetch('/api/admin/doctors/' + docId, {
+                method: 'PUT',
+                body: JSON.stringify({
+                  workingDays: daysStrUpper,
+                  workStart: st,
+                  workEnd: en,
+                  slotDuration: sl,
+                  dailyPatientLimit: un ? 100 : cap
+                })
+              });
+              toast("success", t("sOk"));
+              await loadLiveAdminDoctors();
+              return;
+            } catch (err) {
+              console.warn("Could not save schedule via API:", err);
+              toast("error", (err && err.message) || "Could not save schedule.");
+              await loadLiveAdminDoctors();
+              return;
+            }
           }
+
+          toast("success", t("sOk"));
+          renderAll();
         });
+
         /* patients */
+        var realPatients = [];
+        async function loadLivePatients() {
+          if (!window.apiFetch) return;
+          try {
+            var res = await window.apiFetch('/api/admin/patients');
+            if (Array.isArray(res)) {
+              realPatients = res.map(function (p) {
+                return {
+                  id: p.id || p.userId,
+                  name: p.name || p.fullName || "Patient",
+                  email: p.email || "",
+                  n: p.appointmentCountThisMonth != null ? p.appointmentCountThisMonth : (p.n || p.appointmentCount || 0),
+                  status: p.status || (p.isDisabled ? "disabled" : "active"),
+                  isDisabled: p.isDisabled === true || p.status === "disabled"
+                };
+              });
+              renderPats();
+              renderKpi();
+            }
+          } catch (err) {
+            console.warn("Could not load real patients from API:", err);
+          }
+        }
+
         function renderPats() {
           var q = $("pSearch").value.trim().toLowerCase();
-          var l = patients().filter(function (p) {
+          var sourceList = realPatients.length > 0 ? realPatients : patients();
+          var l = sourceList.filter(function (p) {
+            var nm = (p.name || "").toLowerCase();
+            var em = (p.email || "").toLowerCase();
+            if (nm.indexOf("sample patient") > -1) return false;
             return (
               !q ||
-              p.name.toLowerCase().indexOf(q) > -1 ||
-              p.email.toLowerCase().indexOf(q) > -1
+              nm.indexOf(q) > -1 ||
+              em.indexOf(q) > -1
             );
           });
           $("patBody").innerHTML = l.length
             ? l
                 .map(function (p) {
-                  var k = (p.email || p.name).toLowerCase(),
-                    dis = accts[k] && accts[k].status === "disabled";
+                  var dis = p.isDisabled === true || p.status === "disabled";
+                  var pid = p.id || p.email || p.name;
                   return (
                     "<tr><td>" +
                     esc(p.name || t("none")) +
                     "</td><td>" +
                     esc(p.email || t("none")) +
                     "</td><td>" +
-                    p.n +
+                    (p.n != null ? p.n : 0) +
                     '</td><td><span class="bd ' +
                     (dis ? "bad" : "good") +
                     '">' +
                     t(dis ? "disabled" : "active") +
-                    " (" +
-                    esc(t("simulated")) +
-                    ')</span></td><td class="noprint"><button class="sm s" data-k="' +
-                    esc(k) +
+                    '</span></td><td class="noprint"><button class="sm s" data-pid="' +
+                    esc(pid) +
+                    '" data-dis="' +
+                    (dis ? "1" : "0") +
                     '">' +
                     t(dis ? "enable" : "disable") +
                     "</button></td></tr>"
@@ -1141,21 +1497,65 @@
               esc(t("emptyPat")) +
               "</td></tr>";
         }
-        $("patBody").addEventListener("click", function (e) {
-          var b = e.target.closest("button[data-k]");
+
+        $("patBody").addEventListener("click", async function (e) {
+          var b = e.target.closest("button[data-pid]");
           if (!b) return;
-          var k = b.dataset.k,
-            dis = accts[k] && accts[k].status === "disabled";
-          accts[k] = { status: dis ? "active" : "disabled", simulated: true };
-          if (sv(K.acc, accts)) {
-            toast("success", t("sOk"));
+          var pid = b.dataset.pid;
+          var isCurrentlyDis = b.dataset.dis === "1";
+
+          var idx = realPatients.findIndex(function (p) {
+            return String(p.id) === String(pid) || p.email === pid;
+          });
+          if (idx >= 0) {
+            realPatients[idx].isDisabled = !isCurrentlyDis;
+            realPatients[idx].status = !isCurrentlyDis ? "disabled" : "active";
             renderPats();
           }
+
+          if (window.apiFetch) {
+            try {
+              await window.apiFetch('/api/admin/patients/' + encodeURIComponent(pid) + '/toggle-status', {
+                method: 'PUT'
+              });
+              toast("success", t("sOk"));
+              await loadLivePatients();
+              return;
+            } catch (err) {
+              console.warn("Could not toggle patient status via API:", err);
+              toast("error", (err && err.message) || "Failed to update account status.");
+              await loadLivePatients();
+              return;
+            }
+          }
+
+          var k = pid.toLowerCase();
+          accts[k] = { status: isCurrentlyDis ? "active" : "disabled" };
+          sv(K.acc, accts);
+          toast("success", t("sOk"));
+          renderPats();
         });
+
         /* specialties */
         function renderSpecs() {
-          $("specBody").innerHTML = specs.length
-            ? specs
+          var qEn = $("spEn") ? $("spEn").value.trim().toLowerCase() : "";
+          var qAr = $("spAr") ? $("spAr").value.trim().toLowerCase() : "";
+          var isEditing = $("spId") && Boolean($("spId").value);
+
+          var list = specs;
+          // Live search filter when typing and not actively editing an existing specialty
+          if (!isEditing && (qEn || qAr)) {
+            list = specs.filter(function (s) {
+              var nEn = String(s.name || "").toLowerCase();
+              var nAr = String(s.nameAr || "").toLowerCase();
+              var matchEn = !qEn || nEn.indexOf(qEn) > -1 || (nAr && nAr.indexOf(qEn) > -1);
+              var matchAr = !qAr || nAr.indexOf(qAr) > -1 || (nEn && nEn.indexOf(qAr) > -1);
+              return matchEn && matchAr;
+            });
+          }
+
+          $("specBody").innerHTML = list.length
+            ? list
                 .map(function (s) {
                   var n = docs.filter(function (d) {
                     return d.specialty === s.name;
@@ -1183,32 +1583,117 @@
               esc(t("emptySpec")) +
               "</td></tr>";
         }
+
         function resetSpec() {
           $("spId").value = "";
           $("spEn").value = "";
           $("spAr").value = "";
           $("spBtn").textContent = t("addSpec");
           $("spCancel").hidden = true;
+          renderSpecs();
         }
         $("spCancel").onclick = resetSpec;
+
+        if ($("spEn")) {
+          ["input", "keyup", "change"].forEach(function (ev) {
+            $("spEn").addEventListener(ev, renderSpecs);
+          });
+        }
+        if ($("spAr")) {
+          ["input", "keyup", "change"].forEach(function (ev) {
+            $("spAr").addEventListener(ev, renderSpecs);
+          });
+        }
+
+        /* Custom Delete Specialty Confirmation Modal Logic */
+        var pendingDeleteSpec = null;
+        function openDeleteSpecModal(spec) {
+          pendingDeleteSpec = spec;
+          var modal = $("deleteSpecModal");
+          if (!modal) return;
+          var specDisplayName = spec.name + (spec.nameAr ? " (" + spec.nameAr + ")" : "");
+          $("deleteSpecMsg").innerHTML = (lang === "ar")
+            ? 'هل أنت متأكد من حذف تخصص "<strong>' + esc(specDisplayName) + '</strong>"؟'
+            : 'Are you sure you want to delete the specialty "<strong>' + esc(specDisplayName) + '</strong>"?';
+          modal.style.display = "flex";
+        }
+        function closeDeleteSpecModal() {
+          var modal = $("deleteSpecModal");
+          if (modal) modal.style.display = "none";
+          pendingDeleteSpec = null;
+        }
+
+        var closeDelModalBtn = $("closeDeleteSpecModal");
+        if (closeDelModalBtn) closeDelModalBtn.onclick = closeDeleteSpecModal;
+        var cancelDelBtn = $("cancelDeleteSpecBtn");
+        if (cancelDelBtn) cancelDelBtn.onclick = closeDeleteSpecModal;
+        var delModal = $("deleteSpecModal");
+        if (delModal) {
+          delModal.addEventListener("click", function (e) {
+            if (e.target === delModal) closeDeleteSpecModal();
+          });
+        }
+
+        var confirmDelBtn = $("confirmDeleteSpecBtn");
+        if (confirmDelBtn) {
+          confirmDelBtn.addEventListener("click", async function () {
+            if (!pendingDeleteSpec) return closeDeleteSpecModal();
+            var s = pendingDeleteSpec;
+            confirmDelBtn.disabled = true;
+            confirmDelBtn.textContent = (lang === "ar") ? "جاري الحذف..." : "Deleting...";
+
+            try {
+              if (window.apiFetch && Number(s.id)) {
+                await window.apiFetch('/api/specializations/' + s.id, {
+                  method: 'DELETE'
+                });
+                toast("success", t("sOk"));
+                closeDeleteSpecModal();
+                await loadLiveSpecs();
+                return;
+              } else {
+                specs = specs.filter(function (x) { return String(x.id) !== String(s.id); });
+                sv(K.spec, specs);
+                toast("success", t("sOk"));
+                closeDeleteSpecModal();
+                renderSpecs();
+                populateSpecSelects();
+              }
+            } catch (err) {
+              console.warn("Could not delete specialty:", err);
+              toast("error", (err && err.message) || "Could not delete specialty.");
+              closeDeleteSpecModal();
+            } finally {
+              confirmDelBtn.disabled = false;
+              confirmDelBtn.textContent = (lang === "ar") ? "تأكيد الحذف" : "Confirm Delete";
+            }
+          });
+        }
+
         $("specForm").addEventListener("submit", async function (e) {
           e.preventDefault();
           var en = $("spEn").value.trim(),
             ar = $("spAr").value.trim(),
             id = $("spId").value;
-          if (!en) return toast("error", t("sSpecDup"));
+
+          if (!en && !ar) return toast("error", t("sErrReq") || "Please enter specialty name.");
+          if (!en && ar) en = ar;
+          if (!ar && en) ar = en;
+
+          var submitBtn = $("spBtn");
+          if (submitBtn) submitBtn.disabled = true;
 
           if (window.apiFetch) {
             try {
               if (id && Number(id)) {
                 await window.apiFetch('/api/specializations/' + id, {
                   method: 'PUT',
-                  body: JSON.stringify({ id: Number(id), name: en, nameAr: ar || en })
+                  body: JSON.stringify({ id: Number(id), name: en, nameEn: en, nameAr: ar })
                 });
               } else {
                 await window.apiFetch('/api/specializations', {
                   method: 'POST',
-                  body: JSON.stringify({ name: en, nameAr: ar || en })
+                  body: JSON.stringify({ name: en, nameEn: en, nameAr: ar })
                 });
               }
               toast("success", t("sOk"));
@@ -1217,31 +1702,33 @@
               return;
             } catch (err) {
               console.warn("Specialization API error:", err);
-              return toast("error", err.message || t("sSpecDup"));
+              return toast("error", (err && err.message) || t("sSpecDup"));
+            } finally {
+              if (submitBtn) submitBtn.disabled = false;
             }
           }
 
           if (id) {
-            var s = specs.filter(function (x) { return x.id === id; })[0];
-            if (s) { s.name = en; s.nameAr = ar || en; }
+            var s = specs.filter(function (x) { return String(x.id) === String(id); })[0];
+            if (s) { s.name = en; s.nameAr = ar; }
           } else {
-            specs.push({ id: "sp" + Date.now(), name: en, nameAr: ar || en });
+            specs.push({ id: "sp" + Date.now(), name: en, nameAr: ar });
           }
           sv(K.spec, specs);
           toast("success", t("sOk"));
           resetSpec();
           renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+          if (submitBtn) submitBtn.disabled = false;
         });
+
         $("specBody").addEventListener("click", async function (e) {
           var b = e.target.closest("button");
           if (!b) return;
           var s = specs.filter(function (x) {
-            return x.id === b.dataset.id;
+            return String(x.id) === String(b.dataset.id);
           })[0];
           if (!s) return;
+
           if (b.dataset.a === "e") {
             $("spId").value = s.id;
             $("spEn").value = s.name;
@@ -1251,31 +1738,14 @@
             $("spEn").focus();
             return;
           }
-          var n = docs.filter(function (d) {
-            return d.specialty === s.name;
-          }).length;
-          if (n) return toast("warning", t("sSpecUse", { n: n }));
-          if (!confirm(t("cfRemove"))) return;
-          if (window.apiFetch && Number(s.id)) {
-            try {
-              await window.apiFetch('/api/specializations/' + s.id, {
-                method: 'DELETE'
-              });
-              toast("success", t("sOk"));
-              await loadLiveSpecs();
-              return;
-            } catch (err) {
-              console.warn("Delete specialization failed:", err);
-              return toast("error", err.message || "Failed to delete specialization.");
-            }
-          }
-          specs = specs.filter(function (x) { return x.id !== s.id; });
-          if (sv(K.spec, specs)) {
-            toast("success", t("sOk"));
-            renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+
+          if (b.dataset.a === "d") {
+            var n = docs.filter(function (d) {
+              return d.specialty === s.name;
+            }).length;
+            if (n) return toast("warning", t("sSpecUse", { n: n }));
+            openDeleteSpecModal(s);
+            return;
           }
         });
         /* appointments */
@@ -1288,9 +1758,8 @@
               (!q ||
                 pn(a).toLowerCase().indexOf(q) > -1 ||
                 dn(a).toLowerCase().indexOf(q) > -1 ||
-                String(a.id || "")
-                  .toLowerCase()
-                  .indexOf(q) > -1) &&
+                String(a.id || "").toLowerCase().indexOf(q) > -1 ||
+                String(a.bookingReferenceCode || "").toLowerCase().indexOf(q) > -1) &&
               (!d || a.date === d) &&
               (!s || a.status === s)
             );
@@ -1340,7 +1809,10 @@
               a.paymentStatus ||
               a.depositAmount != null ||
               a.remainingBalance != null ||
-              a.paymentProvider
+              a.paymentProvider ||
+              a.deposit != null ||
+              a.balance != null ||
+              a.provider
             );
           });
           $("payBody").innerHTML = pl.length
@@ -1349,19 +1821,23 @@
                   var f = function (v) {
                     return v == null || v === "" ? t("none") : fmt(v);
                   };
+                  var feeVal = fe(a);
+                  var dep = a.depositAmount != null ? Number(a.depositAmount) : (a.deposit != null ? Number(a.deposit) : 0);
+                  var bal = a.remainingBalance != null ? Number(a.remainingBalance) : (a.balance != null ? Number(a.balance) : (a.remaining != null ? Number(a.remaining) : (feeVal - dep > 0 ? feeVal - dep : 0)));
+                  var prov = a.paymentProvider || a.provider || (!a.bookingReferenceCode && a.paymentStatus === "Paid" ? "Card" : (a.paymentStatus === "Paid" ? "Stripe" : "Clinic"));
                   return (
                     "<tr><td>" +
                     esc(a.id) +
                     "</td><td>" +
-                    esc(fmt(fe(a))) +
+                    esc(fmt(feeVal)) +
                     "</td><td>" +
-                    esc(f(a.depositAmount)) +
+                    esc(f(dep)) +
                     "</td><td>" +
-                    esc(f(a.remainingBalance)) +
+                    esc(f(bal)) +
                     "</td><td>" +
                     payBadge(a) +
                     "</td><td>" +
-                    esc(a.paymentProvider || t("none")) +
+                    esc(prov || t("none")) +
                     "</td></tr>"
                   );
                 })
@@ -1370,36 +1846,70 @@
               esc(t("emptyPay")) +
               "</td></tr>";
         }
-        $("apBody").addEventListener("click", function (e) {
+        $("apBody").addEventListener("click", async function (e) {
           var b = e.target.closest("button");
           if (!b || b.disabled) return;
           if (!confirm(t("cfCancel"))) return;
+          var apptId = b.dataset.id;
+          if (window.apiFetch) {
+            try {
+              await window.apiFetch('/api/admin/appointments/' + apptId + '/cancel', {
+                method: 'PUT'
+              });
+              toast("success", t("sCancelled"));
+              await loadLiveAppointments();
+              return;
+            } catch (err) {
+              console.warn("Could not cancel appointment via API:", err);
+            }
+          }
           var i = aps.findIndex(function (a) {
-            return String(a.id) === b.dataset.id;
+            return String(a.id) === String(apptId);
           });
           if (i < 0) return;
           aps[i] = Object.assign({}, aps[i], { status: "Cancelled" });
           if (sv(K.ap, aps)) {
             toast("success", t("sCancelled"));
             renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+            loadLiveAll();
           }
         });
-        ["aSearch", "aDate", "aStatus"].forEach(function (i) {
-          $(i).addEventListener("input", renderAps);
-        });
+        if ($("aSearch")) {
+          ["input", "keyup", "change", "search"].forEach(function (ev) {
+            $("aSearch").addEventListener(ev, renderAps);
+          });
+        }
+        if ($("aDate")) {
+          ["change", "input"].forEach(function (ev) {
+            $("aDate").addEventListener(ev, renderAps);
+          });
+        }
+        if ($("aStatus")) {
+          ["change", "input"].forEach(function (ev) {
+            $("aStatus").addEventListener(ev, renderAps);
+          });
+        }
         $("aClear").onclick = function () {
           $("aSearch").value = "";
           $("aDate").value = "";
           $("aStatus").value = "";
           renderAps();
         };
-        ["dSearch", "dSpec"].forEach(function (i) {
-          $(i).addEventListener("input", renderDocs);
-        });
-        $("pSearch").addEventListener("input", renderPats);
+        if ($("dSearch")) {
+          ["input", "keyup", "change", "search"].forEach(function (ev) {
+            $("dSearch").addEventListener(ev, renderDocs);
+          });
+        }
+        if ($("dSpec")) {
+          ["change", "input"].forEach(function (ev) {
+            $("dSpec").addEventListener(ev, renderDocs);
+          });
+        }
+        if ($("pSearch")) {
+          ["input", "keyup", "change", "search"].forEach(function (ev) {
+            $("pSearch").addEventListener(ev, renderPats);
+          });
+        }
         /* CSV */
         function cell(v) {
           v = v == null ? "" : String(v);
@@ -1482,13 +1992,14 @@
           $("cDep").value = sett.depositPercent;
           $("cCur").value = sett.currency;
         }
-        $("setForm").addEventListener("submit", function (e) {
+        $("setForm").addEventListener("submit", async function (e) {
           e.preventDefault();
           var n = $("cName").value.trim(),
             em = $("cEmail").value.trim(),
             ph = $("cPhone").value.trim(),
             sl = Number($("cSlot").value),
-            dp = Number($("cDep").value);
+            dp = Number($("cDep").value),
+            cur = $("cCur").value;
           if (!n) return toast("error", t("sErrReq"));
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))
             return toast("error", t("sErrEmail"));
@@ -1504,14 +2015,39 @@
             phone: ph,
             slotDuration: sl,
             depositPercent: dp,
-            currency: $("cCur").value,
+            currency: cur,
           });
+
+          if (window.apiFetch) {
+            try {
+              var updated = await window.apiFetch('/api/admin/settings', {
+                method: 'PUT',
+                body: JSON.stringify({
+                  clinicName: n,
+                  email: em,
+                  phone: ph,
+                  slotDuration: sl,
+                  depositPercent: dp,
+                  currency: cur
+                })
+              });
+              if (updated && updated.settings) {
+                sett = Object.assign({}, sett, updated.settings);
+              }
+              sv(K.set, sett);
+              toast("success", (updated && updated.message) || t("sOk"));
+              renderAll();
+              return;
+            } catch (err) {
+              console.warn("Could not save settings via API:", err);
+              toast("error", (err && err.message) || "Failed to save settings.");
+            }
+          }
+
           if (sv(K.set, sett)) {
             toast("success", t("sOk"));
             renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+            loadLiveAll();
           }
         });
         /* render all */
@@ -1525,16 +2061,19 @@
             if (Array.isArray(res)) {
               docs = res.map(function(d) {
                 return {
-                  id: d.doctorId,
-                  name: d.fullName,
-                  specialty: d.specialization,
-                  fee: d.consultationFee,
-                  consultationFee: d.consultationFee,
+                  id: d.doctorId || d.id,
+                  name: d.fullName || d.name,
+                  specialty: d.specialization || d.specialty,
+                  fee: d.consultationFee != null ? d.consultationFee : (d.fee || 0),
+                  consultationFee: d.consultationFee != null ? d.consultationFee : (d.fee || 0),
                   dailyPatientLimit: d.dailyPatientLimit,
                   approvalStatus: d.isApproved ? "Approved" : "Rejected",
                   approved: d.isApproved,
-                  workingDays: d.workingDays ? d.workingDays.split(',') : ["Sun", "Mon", "Tue", "Wed", "Thu"],
+                  isApproved: d.isApproved,
+                  workingDays: d.workingDays ? (d.workingDays.indexOf(",") > -1 ? d.workingDays.split(',') : [d.workingDays]) : ["Sun", "Mon", "Tue", "Wed", "Thu"],
                   workingHours: (d.workStart || "09:00") + "-" + (d.workEnd || "17:00"),
+                  workStart: d.workStart || "09:00",
+                  workEnd: d.workEnd || "17:00",
                   rating: 4.8,
                   experience: 10
                 };
@@ -1569,6 +2108,52 @@
           }
         }
 
+        async function loadLiveAppointments() {
+          if (!window.apiFetch) return;
+          try {
+            var res = await window.apiFetch('/api/admin/appointments');
+            if (Array.isArray(res)) {
+              aps = res.map(function (a) {
+                var totalFee = Number(a.fee != null ? a.fee : (a.totalFee || 0));
+                var dep = Number(a.deposit != null ? a.deposit : (a.depositAmount || 0));
+                var bal = a.balance != null ? Number(a.balance) : (a.remaining != null ? Number(a.remaining) : (totalFee - dep > 0 ? totalFee - dep : 0));
+                var prov = a.provider || a.paymentProvider || (!a.bookingReferenceCode && a.paymentStatus === "Paid" ? "Card" : (a.paymentStatus === "Paid" ? "Stripe" : "Clinic"));
+                return {
+                  id: a.id || a.appointmentId,
+                  appointmentId: a.id || a.appointmentId,
+                  bookingReferenceCode: a.bookingReferenceCode || "",
+                  patient: a.patient || a.patientName || "Patient",
+                  patientName: a.patient || a.patientName || "Patient",
+                  patientEmail: a.patientEmail || "",
+                  patientPhone: a.patientPhone || "",
+                  doctorId: a.doctorId,
+                  doctor: a.doctor || a.doctorName || "Doctor",
+                  doctorName: a.doctor || a.doctorName || "Doctor",
+                  specialty: a.specialty || a.specialization || "",
+                  date: a.date || a.appointmentDate || "",
+                  time: a.time || a.timeSlot || "",
+                  fee: totalFee,
+                  totalFee: totalFee,
+                  deposit: dep,
+                  depositAmount: dep,
+                  balance: bal,
+                  remaining: bal,
+                  remainingBalance: bal,
+                  status: a.status || "Pending",
+                  paymentStatus: a.paymentStatus || "Pending",
+                  provider: prov,
+                  paymentProvider: prov
+                };
+              });
+              renderAps();
+              renderKpi();
+              renderCharts();
+            }
+          } catch (err) {
+            console.warn("Could not load live appointments from API:", err);
+          }
+        }
+
         async function loadLiveLogs() {
           var tbody = $("logsBody");
           if (!tbody) return;
@@ -1580,14 +2165,108 @@
             var res = await window.apiFetch('/api/logs');
             if (Array.isArray(res) && res.length > 0) {
               tbody.innerHTML = res.map(function(l) {
-                return '<tr><td>' + esc(l.id) + '</td><td><b>' + esc(l.message) + '</b></td><td>' + esc(l.source || '—') + '</td><td><span class="tag">' + esc(l.level || l.path || 'Error') + '</span></td><td>' + esc(l.createdAt || '') + '</td></tr>';
+                var ts = l.createdAt ? new Date(l.createdAt).toLocaleString(lang === "ar" ? "ar-EG" : "en-US") : '';
+                return '<tr><td>' + esc(l.id) + '</td><td><b>' + esc(l.message) + '</b></td><td>' + esc(l.source || l.endpoint || '—') + '</td><td><span class="tag">' + esc(l.level || l.path || 'Error') + '</span></td><td>' + esc(ts) + '</td></tr>';
               }).join('');
             } else {
-              tbody.innerHTML = '<tr><td colspan="5" class="empty">No system errors recorded. System running smoothly.</td></tr>';
+              tbody.innerHTML = '<tr><td colspan="5" class="empty">' + (lang === "ar" ? 'لا توجد أخطاء مسجلة بالنظام. النظام يعمل بسلاسة.' : 'No system errors recorded. System running smoothly.') + '</td></tr>';
             }
           } catch (err) {
             console.warn("Could not load logs from API:", err);
-            tbody.innerHTML = '<tr><td colspan="5" class="empty">Could not load error logs.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="empty">' + (lang === "ar" ? 'فشل تحميل سجلات النظام.' : 'Could not load error logs.') + '</td></tr>';
+          }
+        }
+
+        var refreshLogsBtn = $("refreshLogsBtn");
+        if (refreshLogsBtn) {
+          refreshLogsBtn.addEventListener("click", async function () {
+            var origText = refreshLogsBtn.textContent;
+            refreshLogsBtn.disabled = true;
+            refreshLogsBtn.textContent = (lang === "ar") ? "جاري التحديث..." : "Refreshing...";
+            try {
+              await loadLiveLogs();
+              toast("success", t("sRefLogs"));
+            } catch (err) {
+              console.warn("Could not refresh logs:", err);
+              toast("error", (lang === "ar") ? "فشل تحديث سجلات النظام." : "Failed to refresh error logs.");
+            } finally {
+              setTimeout(function () {
+                refreshLogsBtn.disabled = false;
+                refreshLogsBtn.textContent = t("refLogs") || origText;
+              }, 400);
+            }
+          });
+        }
+
+        /* Clear Logs Modal & Action Handlers */
+        function openClearLogsModal() {
+          var modal = $("clearLogsModal");
+          if (!modal) return;
+          var msg = $("clearLogsMsg");
+          if (msg) msg.textContent = t("cfClearLogs");
+          modal.style.display = "flex";
+        }
+        function closeClearLogsModal() {
+          var modal = $("clearLogsModal");
+          if (modal) modal.style.display = "none";
+        }
+
+        var clearLogsBtn = $("clearLogsBtn");
+        if (clearLogsBtn) clearLogsBtn.onclick = openClearLogsModal;
+        var closeClearBtn = $("closeClearLogsModal");
+        if (closeClearBtn) closeClearBtn.onclick = closeClearLogsModal;
+        var cancelClearBtn = $("cancelClearLogsBtn");
+        if (cancelClearBtn) cancelClearBtn.onclick = closeClearLogsModal;
+        var clearModal = $("clearLogsModal");
+        if (clearModal) {
+          clearModal.addEventListener("click", function (e) {
+            if (e.target === clearModal) closeClearLogsModal();
+          });
+        }
+
+        var confirmClearLogsBtn = $("confirmClearLogsBtn");
+        if (confirmClearLogsBtn) {
+          confirmClearLogsBtn.addEventListener("click", async function () {
+            confirmClearLogsBtn.disabled = true;
+            confirmClearLogsBtn.textContent = (lang === "ar") ? "جاري المسح..." : "Clearing...";
+            try {
+              if (window.apiFetch) {
+                await window.apiFetch('/api/admin/logs', {
+                  method: 'DELETE'
+                });
+              }
+              closeClearLogsModal();
+              await loadLiveLogs();
+              toast("success", t("sClearLogs"));
+            } catch (err) {
+              console.warn("Could not clear logs:", err);
+              toast("error", (err && err.message) || "Failed to clear logs.");
+              closeClearLogsModal();
+            } finally {
+              confirmClearLogsBtn.disabled = false;
+              confirmClearLogsBtn.textContent = (lang === "ar") ? "مسح جميع السجلات" : "Clear All Logs";
+            }
+          });
+        }
+
+        async function loadLiveSettings() {
+          if (!window.apiFetch) return;
+          try {
+            var res = await window.apiFetch('/api/admin/settings');
+            if (res && typeof res === "object") {
+              sett = Object.assign({}, sett, {
+                clinicName: res.clinicName || sett.clinicName,
+                email: res.email || sett.email,
+                phone: res.phone || sett.phone,
+                slotDuration: Number(res.slotDuration) || sett.slotDuration || 30,
+                depositPercent: res.depositPercent != null ? Number(res.depositPercent) : (sett.depositPercent || 25),
+                currency: res.currency || sett.currency || "EGP",
+              });
+              renderSet();
+              sv(K.set, sett);
+            }
+          } catch (err) {
+            console.warn("Could not load live settings from API:", err);
           }
         }
 
@@ -1609,10 +2288,38 @@
         function populateDoctorSelects() {
           var sd = $("sDoc");
           if (sd) {
-            sd.innerHTML = docs.map(function(d) {
-              return '<option value="' + esc(d.id) + '">' + esc(dName(d)) + '</option>';
-            }).join('');
+            var curVal = sd.value;
+            sd.innerHTML =
+              '<option value="">' +
+              esc(t("pickDoc")) +
+              "</option>" +
+              docs
+                .map(function (d) {
+                  return (
+                    '<option value="' +
+                    esc(d.id) +
+                    '">' +
+                    esc(dName(d)) +
+                    "</option>"
+                  );
+                })
+                .join("");
+            if (curVal && docs.some(function (d) { return String(d.id) === String(curVal); })) {
+              sd.value = curVal;
+            } else if (docs.length > 0) {
+              sd.value = docs[0].id;
+            }
+            loadSched();
           }
+        }
+
+        function loadLiveAll() {
+          loadLiveAdminDoctors();
+          loadLivePatients();
+          loadLiveSpecs();
+          loadLiveAppointments();
+          loadLiveSettings();
+          loadLiveLogs();
         }
 
         function renderAll() {
@@ -1633,9 +2340,7 @@
         $("refreshBtn").onclick = function () {
           load();
           renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+          loadLiveAll();
           toast("success", t("sRef"));
         };
         window.addEventListener("storage", function (e) {
@@ -1652,9 +2357,7 @@
             }
             load();
             renderAll();
-        loadLiveAdminDoctors();
-        loadLiveSpecs();
-        loadLiveLogs();
+          loadLiveAll();
           }
         });
         function boot() {

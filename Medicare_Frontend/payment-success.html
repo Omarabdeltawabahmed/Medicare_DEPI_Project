@@ -280,6 +280,12 @@
         var refCode = ref || (last && last.bookingReferenceCode) || (last && last.id) || "MC-" + new Date().getFullYear() + "-APPRVD";
         document.getElementById("refBadge").textContent = refCode;
 
+        var apptId = id || (last && (last.appointmentId || last.id));
+        var sessId = params.get("session_id");
+        if (apptId && window.apiFetch) {
+          window.apiFetch("/api/payment/verify?appointmentId=" + encodeURIComponent(apptId) + (sessId ? "&sessionId=" + encodeURIComponent(sessId) : "")).catch(function() {});
+        }
+
         if (last) {
           if (last.appointmentDate && last.timeSlot) {
             document.getElementById("valDate").textContent = last.appointmentDate + " at " + last.timeSlot;

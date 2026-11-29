@@ -76,7 +76,11 @@
         font-size: 0.88rem;
       }
       :focus-visible {
-        outline: 3px solid #f5a623;
+        outline: 3px solid #0b3c6f;
+        outline-offset: 2px;
+      }
+      html[data-theme="dark"] :focus-visible {
+        outline: 3px solid #38bdf8;
         outline-offset: 2px;
       }
       .hero {
@@ -203,6 +207,55 @@
         background: var(--mc-surface);
         color: var(--tx);
         width: 100%;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+      .tools input:hover,
+      .tools select:hover,
+      .f input:hover,
+      .f select:hover,
+      .f textarea:hover,
+      .ask input:hover {
+        border-color: #0b3c6f;
+      }
+      .tools input:focus,
+      .tools input:focus-visible,
+      .tools select:focus,
+      .tools select:focus-visible,
+      .f input:focus,
+      .f input:focus-visible,
+      .f select:focus,
+      .f select:focus-visible,
+      .f textarea:focus,
+      .f textarea:focus-visible,
+      .ask input:focus,
+      .ask input:focus-visible {
+        outline: none;
+        border-color: #072b52;
+        box-shadow: 0 0 0 3.5px rgba(11, 60, 111, 0.18);
+      }
+      html[data-theme="dark"] .tools input:hover,
+      html[data-theme="dark"] .tools select:hover,
+      html[data-theme="dark"] .f input:hover,
+      html[data-theme="dark"] .f select:hover,
+      html[data-theme="dark"] .f textarea:hover,
+      html[data-theme="dark"] .ask input:hover {
+        border-color: #38bdf8;
+      }
+      html[data-theme="dark"] .tools input:focus,
+      html[data-theme="dark"] .tools input:focus-visible,
+      html[data-theme="dark"] .tools select:focus,
+      html[data-theme="dark"] .tools select:focus-visible,
+      html[data-theme="dark"] .f input:focus,
+      html[data-theme="dark"] .f input:focus-visible,
+      html[data-theme="dark"] .f select:focus,
+      html[data-theme="dark"] .f select:focus-visible,
+      html[data-theme="dark"] .f textarea:focus,
+      html[data-theme="dark"] .f textarea:focus-visible,
+      html[data-theme="dark"] .ask input:focus,
+      html[data-theme="dark"] .ask input:focus-visible {
+        outline: none;
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
       }
       .tools input {
         flex: 2 1 220px;

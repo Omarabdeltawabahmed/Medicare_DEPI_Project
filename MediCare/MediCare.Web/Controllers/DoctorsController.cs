@@ -144,14 +144,19 @@ public class DoctorsController : ControllerBase
             .Select(d => new
             {
                 doctorId = d.Id,
+                id = d.Id,
                 userId = d.UserId,
                 fullName = d.User != null ? d.User.FullName : string.Empty,
+                name = d.User != null ? d.User.FullName : string.Empty,
                 email = d.User != null ? d.User.Email : string.Empty,
                 phoneNumber = d.User != null ? d.User.PhoneNumber : string.Empty,
                 specialization = d.Specialization,
+                specialty = d.Specialization,
                 consultationFee = d.ConsultationFee,
+                fee = d.ConsultationFee,
                 dailyPatientLimit = d.DailyPatientLimit,
                 isApproved = d.IsApproved,
+                approved = d.IsApproved,
                 workStart = d.WorkStart.ToString("HH:mm"),
                 workEnd = d.WorkEnd.ToString("HH:mm"),
                 slotDuration = d.SlotDuration,
@@ -188,6 +193,94 @@ public class DoctorsController : ControllerBase
             message = dto.IsApproved ? "Doctor approved successfully." : "Doctor approval revoked.",
             doctorId = doctor.Id,
             isApproved = doctor.IsApproved
+        });
+    }
+
+    // PUT: api/admin/doctors/{doctorId}/reject
+    [Authorize(Roles = "Admin")]
+    [HttpPut("/api/admin/doctors/{doctorId:int}/reject")]
+    public async Task<IActionResult> RejectDoctor(int doctorId)
+    {
+        return await ApproveDoctor(doctorId, new ApproveDoctorDto { IsApproved = false });
+    }
+
+    // PUT: api/admin/doctors/{doctorId}
+    [Authorize(Roles = "Admin")]
+    [HttpPut("/api/admin/doctors/{doctorId:int}")]
+    public async Task<IActionResult> UpdateDoctorByAdmin(
+        int doctorId,
+        [FromBody] UpdateDoctorByAdminDto dto,
+        [FromServices] UserManager<ApplicationUser> userManager)
+    {
+        var doctor = await _context.DoctorProfiles
+            .Include(d => d.User)
+            .FirstOrDefaultAsync(d => d.Id == doctorId);
+
+        if (doctor == null)
+        {
+            return NotFound(new { message = "Doctor profile not found." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.FullName) && doctor.User != null)
+        {
+            doctor.User.FullName = dto.FullName.Trim();
+            await userManager.UpdateAsync(doctor.User);
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.Specialization))
+        {
+            doctor.Specialization = dto.Specialization.Trim();
+        }
+
+        if (dto.ConsultationFee > 0)
+        {
+            doctor.ConsultationFee = dto.ConsultationFee;
+        }
+
+        if (dto.DailyPatientLimit.HasValue && dto.DailyPatientLimit.Value > 0)
+        {
+            doctor.DailyPatientLimit = dto.DailyPatientLimit.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.WorkStart) && TimeOnly.TryParse(dto.WorkStart, out var parsedStart))
+        {
+            doctor.WorkStart = parsedStart;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.WorkEnd) && TimeOnly.TryParse(dto.WorkEnd, out var parsedEnd))
+        {
+            doctor.WorkEnd = parsedEnd;
+        }
+
+        if (dto.SlotDuration > 0)
+        {
+            doctor.SlotDuration = dto.SlotDuration;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.WorkingDays))
+        {
+            doctor.WorkingDays = dto.WorkingDays.Trim().ToUpperInvariant();
+        }
+
+        if (dto.IsApproved.HasValue)
+        {
+            doctor.IsApproved = dto.IsApproved.Value;
+        }
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Doctor profile updated successfully.",
+            doctorId = doctor.Id,
+            fullName = doctor.User?.FullName,
+            specialization = doctor.Specialization,
+            consultationFee = doctor.ConsultationFee,
+            dailyPatientLimit = doctor.DailyPatientLimit,
+            isApproved = doctor.IsApproved,
+            workStart = doctor.WorkStart.ToString("HH:mm"),
+            workEnd = doctor.WorkEnd.ToString("HH:mm"),
+            workingDays = doctor.WorkingDays
         });
     }
 

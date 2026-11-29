@@ -93,6 +93,26 @@ html[data-theme="dark"] textarea {
   color: var(--mc-text, #e5edf5);
   background-color: var(--mc-surface);
   border-color: var(--bd, #2a3d52);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+html[data-theme="dark"] input:hover,
+html[data-theme="dark"] select:hover,
+html[data-theme="dark"] textarea:hover {
+  border-color: #38bdf8;
+}
+html[data-theme="dark"] input:focus,
+html[data-theme="dark"] input:focus-visible,
+html[data-theme="dark"] select:focus,
+html[data-theme="dark"] select:focus-visible,
+html[data-theme="dark"] textarea:focus,
+html[data-theme="dark"] textarea:focus-visible {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
+}
+html[data-theme="dark"] :focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
 }
 html[data-theme="dark"] ::placeholder { color: var(--mc-faint); opacity: 1; }
 html[data-theme="dark"] option { background: #16222f; color: #e5edf5; }

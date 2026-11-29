@@ -6,6 +6,8 @@ namespace MediCare.Web.Controllers;
 
 [ApiController]
 [Route("api/logs")]
+[Route("api/admin/logs")]
+[Route("api/admin/error-logs")]
 public class LogsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;

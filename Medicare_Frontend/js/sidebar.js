@@ -383,6 +383,72 @@
         }
       }
     }, true);
+
+    /* ---------- Chatbot suggestion chips horizontal drag-to-scroll ---------- */
+    function enableChipsDragScroll(targetEl) {
+      var el = targetEl || document.getElementById("mcChips") || document.querySelector(".mc-chat-chips");
+      if (!el || el.__dragScrollBound) return;
+      el.__dragScrollBound = true;
+
+      var isDown = false;
+      var startX = 0;
+      var scrollLeft = 0;
+      var moved = false;
+
+      el.addEventListener("mousedown", function (e) {
+        if (e.button !== 0) return;
+        isDown = true;
+        moved = false;
+        startX = e.pageX - el.offsetLeft;
+        scrollLeft = el.scrollLeft;
+        el.style.cursor = "grabbing";
+        el.style.userSelect = "none";
+      });
+
+      window.addEventListener("mousemove", function (e) {
+        if (!isDown) return;
+        var x = e.pageX - el.offsetLeft;
+        var walk = (x - startX) * 1.5;
+        if (Math.abs(walk) > 4) {
+          moved = true;
+        }
+        el.scrollLeft = scrollLeft - walk;
+      });
+
+      window.addEventListener("mouseup", function () {
+        if (!isDown) return;
+        isDown = false;
+        el.style.cursor = "";
+        el.style.removeProperty("user-select");
+      });
+
+      el.addEventListener(
+        "click",
+        function (e) {
+          if (moved) {
+            e.preventDefault();
+            e.stopPropagation();
+            moved = false;
+          }
+        },
+        true
+      );
+    }
+
+    window.enableChipsDragScroll = enableChipsDragScroll;
+    enableChipsDragScroll();
+
+    if (typeof MutationObserver !== "undefined") {
+      var obs = new MutationObserver(function () {
+        var el = document.getElementById("mcChips") || document.querySelector(".mc-chat-chips");
+        if (el && !el.__dragScrollBound) {
+          enableChipsDragScroll(el);
+        }
+      });
+      if (document.body) {
+        obs.observe(document.body, { childList: true, subtree: true });
+      }
+    }
   }
 
   init();
