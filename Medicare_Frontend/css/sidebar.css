@@ -53,9 +53,32 @@ body {
 }
 [dir="rtl"] .sb-section { letter-spacing: 0; font-size: 0.8rem; }
 
-.sb-nav { display: flex; flex-direction: column; gap: 2px; }
+.sb-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Floating sliding blue active pill in sidebar PAGES menu */
+.sb-nav-pill {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  border-radius: 12px;
+  background: var(--p, var(--primary, #1769aa));
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(0);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 150ms ease;
+}
 
 .app-sidebar .sb-link {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -70,7 +93,7 @@ body {
   text-align: start;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background-color 0.2s ease, color 120ms ease;
 }
 .app-sidebar .sb-link svg,
 .sb-ctl svg {
@@ -82,11 +105,25 @@ body {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: stroke 120ms ease;
 }
 .app-sidebar .sb-link:hover {
-  background: var(--l, var(--light, #e8f5ff));
+  background-color: var(--l, var(--light, #e8f5ff));
   color: var(--d, var(--dark, #103b66));
 }
+.sb-nav.has-pill .sb-link.active,
+.sb-nav.has-pill .sb-link[aria-current="page"] {
+  background: transparent !important;
+  color: #fff !important;
+  transition: color 120ms ease 110ms;
+}
+.sb-nav.has-pill .sb-link.active svg {
+  stroke: #fff !important;
+  transition: stroke 120ms ease 110ms;
+}
+
+.sb-nav:not(.has-pill) .sb-link.active,
+.sb-nav:not(.has-pill) .sb-link[aria-current="page"],
 .app-sidebar .sb-link.active,
 .app-sidebar .sb-link[aria-current="page"] {
   background: var(--p, var(--primary, #1769aa));
@@ -258,8 +295,84 @@ html[data-theme="dark"] .mc-chat-chips::-webkit-scrollbar-thumb:hover {
   html.sb-open { overflow: hidden; }
 }
 
+/* ==========================================================
+   Cross-page transitions (View Transitions + CSS fallback)
+   ========================================================== */
+@view-transition {
+  navigation: auto;
+}
+
+/* Fix sidebar and topbar so they stay steady across transitions */
+.app-sidebar {
+  view-transition-name: app-sidebar;
+}
+.app-topbar {
+  view-transition-name: app-topbar;
+}
+
+::view-transition-group(app-sidebar),
+::view-transition-group(app-topbar) {
+  animation-duration: 0s;
+}
+
+/* Main content view transition: consistent 200ms ease fade with 4px vertical glide */
+main,
+.main {
+  view-transition-name: main-content;
+}
+
+::view-transition-old(main-content) {
+  animation: 200ms ease both mc-content-out;
+}
+
+::view-transition-new(main-content) {
+  animation: 200ms ease both mc-content-in;
+}
+
+@keyframes mc-content-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes mc-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@supports not (view-transition-name: none) {
+  main,
+  .main {
+    animation: mc-content-in 200ms ease both;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   .app-sidebar { transition: none; }
+  .sb-nav-pill,
+  .app-sidebar .sb-link,
+  main,
+  .main {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
 }
 
 @media print {

@@ -127,12 +127,18 @@
     }
 
     /* ---------- build markup ---------- */
+    var initLang = (window.MediLang && typeof window.MediLang.get === "function")
+      ? window.MediLang.get()
+      : (document.documentElement.getAttribute("lang") === "ar" ? "ar" : "en");
+    var initDict = TXT[initLang] || TXT.en;
+
     function navItem(l) {
       var active = l.id === page;
+      var label = initDict[l.key] || "";
       return (
         '<a class="sb-link' + (active ? " active" : "") + '" href="' + l.href + '"' +
         (active ? ' aria-current="page"' : "") + ">" + svg(l.icon) +
-        '<span data-sb="' + l.key + '"></span></a>'
+        '<span data-sb="' + l.key + '">' + escapeHtml(label) + "</span></a>"
       );
     }
 
@@ -141,20 +147,20 @@
     if (page === "index") {
       signIn =
         '<button type="button" class="sb-link" id="authBtn"' + (isAuthenticated ? ' style="display:none"' : "") + ">" + svg("login") +
-        '<span data-i18n="auth.open">Log in / Sign up</span></button>';
+        '<span data-i18n="auth.open">' + (initLang === "ar" ? "تسجيل الدخول / إنشاء حساب" : "Log in / Sign up") + "</span></button>";
     } else if (page === "page2") {
       signIn =
         '<a class="sb-link" id="authBtn" href="login.html"' + (isAuthenticated ? ' style="display:none"' : "") + ">" + svg("login") +
-        '<span data-i18n="auth.open">Log in / Sign up</span></a>';
+        '<span data-i18n="auth.open">' + (initLang === "ar" ? "تسجيل الدخول / إنشاء حساب" : "Log in / Sign up") + "</span></a>";
     } else {
       signIn =
         '<a class="sb-link' + (page === "login" ? " active" : "") + '" id="authBtn" href="login.html"' + (isAuthenticated ? ' style="display:none"' : "") + ">" +
-        svg("login") + '<span data-sb="signin"></span></a>';
+        svg("login") + '<span data-sb="signin">' + escapeHtml(initDict.signin) + "</span></a>";
     }
 
     var registerLink =
       '<a class="sb-link' + (page === "register" ? " active" : "") + '" id="registerLink" href="register.html"' + (isAuthenticated ? ' style="display:none"' : "") + ">" +
-      svg("plus") + '<span data-sb="register"></span></a>';
+      svg("plus") + '<span data-sb="register">' + escapeHtml(initDict.register) + "</span></a>";
 
     function getGreeting(l) {
       if (!user) return "";
@@ -166,17 +172,13 @@
       return (l === "ar" ? "أهلاً، " : "Hello, ") + name + (roleText ? " (" + roleText + ")" : "");
     }
 
-    var initLang = (window.MediLang && typeof window.MediLang.get === "function")
-      ? window.MediLang.get()
-      : (document.documentElement.getAttribute("lang") === "ar" ? "ar" : "en");
-
     var displayName = getGreeting(initLang);
 
     var userBox =
       '<div class="sb-user" id="userBox"' + (isAuthenticated ? "" : " hidden") + ">" +
         '<span id="userName">' + escapeHtml(displayName) + '</span>' +
         '<button type="button" class="sb-link" id="logoutBtn">' + svg("out") +
-          '<span data-sb="logout">Log out</span>' +
+          '<span data-sb="logout">' + escapeHtml(initDict.logout) + "</span>" +
         '</button>' +
       "</div>";
 
@@ -196,14 +198,16 @@
 
     var html =
       '<header class="app-topbar">' +
-      '<button type="button" class="sb-burger" id="sbToggle" aria-controls="' + sidebarId + '" aria-expanded="false" data-sb-label="menu">' + svg("menu") + "</button>" +
+      '<button type="button" class="sb-burger" id="sbToggle" aria-controls="' + sidebarId + '" aria-expanded="false" data-sb-label="menu" aria-label="' + escapeHtml(initDict.menu) + '">' + svg("menu") + "</button>" +
       '<a class="sb-brand" href="index.html" aria-label="MediCare">' + LOGO + "MediCare</a></header>" +
       '<div class="sb-backdrop" id="sbBackdrop"></div>' +
       '<aside class="app-sidebar" id="' + sidebarId + '">' + stubs +
       '<a class="sb-brand" href="index.html" aria-label="MediCare">' + LOGO + "MediCare</a>" +
-      '<div class="sb-section" data-sb="pages"></div>' +
-      "<nav" + navId + ' class="sb-nav" data-sb-label="main">' + LINKS.map(navItem).join("") + "</nav>" +
-      '<div class="sb-section" data-sb="account"></div>' +
+      '<div class="sb-section" data-sb="pages">' + escapeHtml(initDict.pages) + "</div>" +
+      "<nav" + navId + ' class="sb-nav" data-sb-label="main" aria-label="' + escapeHtml(initDict.main) + '">' +
+      '<div class="sb-nav-pill" aria-hidden="true"></div>' +
+      LINKS.map(navItem).join("") + "</nav>" +
+      '<div class="sb-section" data-sb="account">' + escapeHtml(initDict.account) + "</div>" +
       '<div class="sb-nav">' + signIn + registerLink + "</div>" + userBox +
       '<div class="sb-foot"><div class="sb-ctls">' +
       '<button type="button" class="sb-ctl" id="themeBtn"><span class="sb-theme-ico"></span><span class="sb-theme-txt"></span></button>' +
@@ -211,6 +215,36 @@
       '<div class="sb-ctls">' + langCtl + "</div></div></aside>";
 
     document.body.insertAdjacentHTML("afterbegin", html);
+
+    /* ---------- smooth sliding active pill in sidebar PAGES menu ---------- */
+    var mainNav = document.querySelector('.sb-nav[data-sb-label="main"]');
+    var navPill = mainNav ? mainNav.querySelector(".sb-nav-pill") : null;
+
+    function positionActivePill(targetEl, animate) {
+      if (!navPill || !mainNav) return;
+      var el = targetEl || mainNav.querySelector(".sb-link.active") || mainNav.querySelector('.sb-link[aria-current="page"]');
+      if (!el) {
+        navPill.style.opacity = "0";
+        return;
+      }
+      var top = el.offsetTop;
+      var height = el.offsetHeight;
+      if (!animate) {
+        navPill.style.transition = "none";
+      }
+      navPill.style.transform = "translateY(" + top + "px)";
+      navPill.style.height = height + "px";
+      navPill.style.opacity = "1";
+      if (!animate) {
+        void navPill.offsetHeight;
+        navPill.style.transition = "";
+      }
+      mainNav.classList.add("has-pill");
+    }
+
+    positionActivePill(null, false);
+    window.addEventListener("load", function () { positionActivePill(null, false); });
+    window.addEventListener("resize", function () { positionActivePill(null, false); });
 
     /* ---------- labels (follow <html lang>) ---------- */
     var root = document.documentElement;
@@ -383,6 +417,45 @@
         }
       }
     }, true);
+
+    /* ---------- smooth sidebar active pill glide ---------- */
+    if (mainNav) {
+      mainNav.addEventListener("click", function (e) {
+        var link = e.target.closest("a[href]");
+        if (!link || !mainNav.contains(link)) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || link.target === "_blank") return;
+
+        var href = (link.getAttribute("href") || "").trim();
+        if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) {
+          return;
+        }
+
+        var targetBase = href.split("?")[0].split("#")[0].split("/").pop().toLowerCase();
+        var currentBase = window.location.pathname.split("/").pop().toLowerCase() || "index.html";
+
+        var curActive = mainNav.querySelector(".sb-link.active") || mainNav.querySelector('.sb-link[aria-current="page"]');
+        if (curActive === link || targetBase === currentBase) {
+          e.preventDefault();
+          return;
+        }
+
+        // Smoothly glide pill to clicked link
+        positionActivePill(link, true);
+        if (curActive) {
+          curActive.classList.remove("active");
+          curActive.removeAttribute("aria-current");
+        }
+        link.classList.add("active");
+        link.setAttribute("aria-current", "page");
+
+        setOpen(false);
+      });
+    }
+
+    /* ---------- pageshow listener for bfcache navigation ---------- */
+    window.addEventListener("pageshow", function () {
+      positionActivePill(null, false);
+    });
 
     /* ---------- Chatbot suggestion chips horizontal drag-to-scroll ---------- */
     function enableChipsDragScroll(targetEl) {
