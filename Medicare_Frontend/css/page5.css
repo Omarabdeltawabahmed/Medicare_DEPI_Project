@@ -26,9 +26,17 @@
       
       
       main {
-        max-width: 1250px;
-        margin: auto;
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
         padding: 20px;
+        box-sizing: border-box;
+        view-transition-name: main-content;
+      }
+      main > * {
+        max-width: 1210px;
+        margin-inline: auto;
+        box-sizing: border-box;
       }
       .banner {
         background: var(--mc-warn-bg);
