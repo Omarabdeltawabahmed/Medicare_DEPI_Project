@@ -374,11 +374,30 @@
         }
         function toast(m) {
           var e = $("toast");
-          e.textContent = m;
-          e.style.display = "inline-block";
-          clearTimeout(toast.h);
-          toast.h = setTimeout(function () {
-            e.style.display = "none";
+          if (e) {
+            e.textContent = m;
+            e.style.display = "inline-block";
+            clearTimeout(toast.h);
+            toast.h = setTimeout(function () {
+              e.style.display = "none";
+            }, 4000);
+          }
+          var f = $("floatToast");
+          if (!f) {
+            f = document.createElement("div");
+            f.id = "floatToast";
+            f.style.cssText = "position:fixed;bottom:24px;inset-inline-end:24px;background:#0369a1;color:#fff;padding:12px 20px;border-radius:8px;box-shadow:0 10px 25px rgba(0,0,0,0.25);z-index:9999;font-weight:500;display:none;transition:opacity 0.2s ease;";
+            document.body.appendChild(f);
+          }
+          f.textContent = m;
+          f.style.display = "block";
+          f.style.opacity = "1";
+          clearTimeout(toast.fh);
+          toast.fh = setTimeout(function () {
+            f.style.opacity = "0";
+            setTimeout(function () {
+              f.style.display = "none";
+            }, 200);
           }, 3500);
         }
         function stOf(a) {
@@ -489,8 +508,12 @@
           }
         }
         function allApps() {
-          if (liveDoctorAppointments && liveDoctorAppointments.length > 0) {
+          if (Array.isArray(liveDoctorAppointments)) {
             return liveDoctorAppointments;
+          }
+          var u = window.getCurrentUser ? window.getCurrentUser() : null;
+          if (u) {
+            return [];
           }
           return rawArr(K.a).filter(function (a) {
             return isObj(a) && a.id !== undefined && a.id !== "";
@@ -968,6 +991,21 @@
             rec[k] = merged[k];
           });
           rec.availabilityUpdatedAt = new Date().toISOString();
+          if (window.apiFetch && d.id && !isNaN(Number(d.id))) {
+            var dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            var mappedDays = days.map(function (idx) { return dayNames[idx] || "Mon"; });
+            window.apiFetch('/api/doctors/' + Number(d.id) + '/schedule', {
+              method: 'POST',
+              body: JSON.stringify({
+                workingDays: mappedDays,
+                workStart: st.length === 5 ? (st + ":00") : st,
+                workEnd: en.length === 5 ? (en + ":00") : en,
+                slotDuration: sl
+              })
+            }).catch(function (apiErr) {
+              console.warn("Backend doctor schedule update notice:", apiErr);
+            });
+          }
           if (wr(K.s, s) && wr(K.d, docs)) {
             msg.className = "msg ok";
             msg.textContent = created ? t("avNew") : t("avOk");
@@ -1193,34 +1231,60 @@
 
           var diagnosis = $("rDiag").value.trim();
           var followUp = $("rFu").value || null;
+          var apptId = parseInt(String(a.appointmentId || a.id).replace(/\D/g, ''), 10) || 1;
+          var d = curDoc();
+          var doctorId = a.doctorId || (d && d.id ? parseInt(d.id, 10) : 1);
+          var patientId = a.patientId || "";
 
           if (window.apiFetch) {
             try {
               msg.className = "msg";
-              msg.textContent = "Issuing prescription…";
-              await window.apiFetch('/api/prescriptions/create', {
+              msg.textContent = lang === "ar" ? "جارٍ حفظ وإصدار الوصفة الطبية…" : "Issuing prescription…";
+              var res = await window.apiFetch('/api/prescriptions/create', {
                 method: 'POST',
                 body: JSON.stringify({
-                  appointmentId: a.appointmentId || a.id || 1,
+                  appointmentId: apptId,
+                  patientId: patientId,
+                  doctorId: doctorId,
                   diagnosis: diagnosis,
-                  followUpDate: followUp,
+                  followUpDate: followUp ? (followUp.indexOf('T') > -1 ? followUp : (followUp + 'T00:00:00Z')) : null,
                   medicines: meds.map(function(m) {
                     return {
                       name: m.name,
                       dosage: m.dosage,
                       frequency: m.frequency,
                       duration: m.duration,
-                      instructions: m.instructions
+                      instructions: m.instructions || ""
                     };
                   })
                 })
               });
               msg.className = "msg ok";
               msg.textContent = t("rxOk");
-              toast("Prescription issued and notification sent!");
+              toast(lang === "ar" ? "تم إصدار الوصفة الطبية وإرسالها للمريض بنجاح!" : "Prescription saved and transmitted to patient medical records!");
+
+              // Also sync local storage for offline continuity
+              var raw = rawArr(K.r),
+                i = raw.findIndex(function (r) {
+                  return isObj(r) && String(r.appointmentId) === sel;
+                }),
+                upd = i > -1;
+              var rx = upd ? raw[i] : { id: res && res.prescriptionId ? res.prescriptionId : uid("RX") };
+              rx.appointmentId = a.id;
+              rx.doctorId = doctorId;
+              rx.doctorName = a.doctorName || (d ? d.name : "Doctor");
+              rx.patientName = a.patientName || "";
+              rx.date = today();
+              rx.diagnosis = diagnosis;
+              rx.medicines = meds;
+              rx.followUpDate = followUp || "";
+              if (!upd) raw.push(rx);
+              wr(K.r, raw);
               return;
             } catch (rxErr) {
               console.warn("Could not save prescription to API:", rxErr);
+              msg.className = "msg bad";
+              msg.textContent = (rxErr && rxErr.message) ? rxErr.message : (lang === "ar" ? "تعذر حفظ الوصفة على الخادم" : "Could not save prescription to server.");
             }
           }
 

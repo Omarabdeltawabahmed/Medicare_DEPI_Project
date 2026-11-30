@@ -40,7 +40,7 @@
             tProf: "My Profile",
             tNotif: "Notifications",
             tMed: "Medicine Information Assistant",
-            apptsSub: "",
+            apptsSub: "View, search, and manage your scheduled clinic visits.",
             apptsNote: "",
             searchPh: "Search by doctor or appointment ID",
             allSt: "All statuses",
@@ -75,6 +75,8 @@
             noMatch: "No appointments match your search or filter.",
             histSample: "No medical records recorded yet.",
             histStored: "Official clinical health records from your consultations.",
+            noRecords: "No medical records yet",
+            noRecordsD: "Your clinical consultation and visit history will appear here once recorded by your doctor.",
             rDate: "Date",
             rClin: "Clinician",
             rDiag: "Diagnosis",
@@ -122,7 +124,10 @@
             pFail: "Could not save. Browser storage may be unavailable.",
             notifNote: "",
             markAll: "Mark all as read",
+            clearNotifs: "Clear Notifications",
+            confirmClearNotifs: "Clear all notifications? This cannot be undone.",
             markRead: "Mark as read",
+            viewRx: "View Prescription",
             unread: "Unread",
             read: "Read",
             nEmpty: "No notifications yet",
@@ -174,10 +179,8 @@
             tProf: "ملفي الشخصي",
             tNotif: "الإشعارات",
             tMed: "مساعد معلومات الأدوية",
-            apptsSub:
-              "تُقرأ الحجوزات من بيانات تجريبية مشتركة مخزنة في هذا المتصفح.",
-            apptsNote:
-              "هذه الحجوزات بيانات تجريبية مشتركة وغير مرتبطة بهوية مريض موثقة.",
+            apptsSub: "عرض والبحث وإدارة زياراتك الطبية المجدولة.",
+            apptsNote: "",
             searchPh: "ابحث باسم الطبيب أو رقم الموعد",
             allSt: "كل الحالات",
             newest: "التاريخ: الأحدث أولاً",
@@ -198,8 +201,7 @@
             hStatus: "الحالة",
             hAct: "إجراء",
             cancel: "إلغاء",
-            confirmCancel:
-              "هل تريد إلغاء هذا الموعد؟ سيتم تحديث السجل التجريبي المشترك.",
+            confirmCancel: "هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟",
             cancelled: "تم إلغاء الموعد.",
             deposit: "عربون",
             noPay: "—",
@@ -210,10 +212,10 @@
             emptyApptT: "لا توجد مواعيد بعد",
             emptyApptD: "عند حجز زيارة ستظهر هنا.",
             noMatch: "لا توجد مواعيد مطابقة للبحث أو التصفية.",
-            histSample:
-              "جميع السجلات النموذجية أدناه خيالية وتوضيحية وليست بيانات سريرية حقيقية.",
-            histStored:
-              "سجلات حفظتها صفحة الطبيب (بيانات تجريبية). للتوضيح فقط وليست سجلات سريرية موثقة.",
+            histSample: "لا توجد سجلات طبية مسجلة بعد.",
+            histStored: "سجلات الرعاية الصحية والسريرية الموثقة لزياراتك.",
+            noRecords: "لا توجد سجلات طبية حتى الآن",
+            noRecordsD: "ستظهر استشاراتك السريرية وتاريخ زياراتك هنا فور تسجيلها بواسطة طبيبك.",
             rDate: "التاريخ",
             rClin: "الطبيب المعالج",
             rDiag: "التشخيص",
@@ -260,7 +262,10 @@
             pFail: "تعذر الحفظ. قد يكون تخزين المتصفح غير متاح.",
             notifNote: "",
             markAll: "تعيين الكل كمقروء",
+            clearNotifs: "مسح الإشعارات",
+            confirmClearNotifs: "هل تريد مسح جميع الإشعارات؟ لا يمكن التراجع عن هذا الإجراء.",
             markRead: "تعيين كمقروء",
+            viewRx: "عرض الوصفة الطبية",
             unread: "غير مقروء",
             read: "مقروء",
             nEmpty: "لا توجد إشعارات بعد",
@@ -434,6 +439,25 @@
             return esc(o[k]);
           });
         }
+        function toast(m) {
+          var f = document.getElementById("floatToast");
+          if (!f) {
+            f = document.createElement("div");
+            f.id = "floatToast";
+            f.style.cssText = "position:fixed;bottom:24px;inset-inline-end:24px;background:#0369a1;color:#fff;padding:12px 20px;border-radius:8px;box-shadow:0 10px 25px rgba(0,0,0,0.25);z-index:9999;font-weight:500;display:none;transition:opacity 0.2s ease;";
+            document.body.appendChild(f);
+          }
+          f.textContent = m;
+          f.style.display = "block";
+          f.style.opacity = "1";
+          clearTimeout(toast.fh);
+          toast.fh = setTimeout(function () {
+            f.style.opacity = "0";
+            setTimeout(function () {
+              f.style.display = "none";
+            }, 200);
+          }, 3500);
+        }
         function today() {
           var d = new Date();
           return (
@@ -474,6 +498,7 @@
         var liveAppointments = null;
         var liveMedicalRecords = null;
         var livePrescriptions = null;
+        var liveNotifications = null;
 
         async function loadLiveAppointments() {
           if (!window.apiFetch) return;
@@ -509,10 +534,11 @@
         async function loadLiveMedicalRecords() {
           if (!window.apiFetch) return;
           var u = window.getCurrentUser ? window.getCurrentUser() : null;
-          if (!u || !u.id) return;
+          var pId = (u && (u.id || u.userId)) ? (u.id || u.userId) : null;
+          if (!pId) return;
           try {
-            var res = await window.apiFetch('/api/medical-records/patient/' + u.id);
-            if (Array.isArray(res) && res.length > 0) {
+            var res = await window.apiFetch('/api/medical-records/patient/' + pId);
+            if (Array.isArray(res)) {
               liveMedicalRecords = res;
               renderHist();
               renderSummary();
@@ -525,9 +551,10 @@
         async function loadLivePrescriptions() {
           if (!window.apiFetch) return;
           var u = window.getCurrentUser ? window.getCurrentUser() : null;
-          if (!u || !u.id) return;
+          var pId = (u && (u.id || u.userId)) ? (u.id || u.userId) : null;
           try {
-            var res = await window.apiFetch('/api/prescriptions/patient/' + u.id);
+            var url = pId ? ('/api/prescriptions/patient/' + pId) : '/api/patient/prescriptions';
+            var res = await window.apiFetch(url);
             if (Array.isArray(res)) {
               livePrescriptions = res;
               renderRx();
@@ -540,17 +567,44 @@
           }
         }
 
+        async function loadLiveNotifications() {
+          if (!window.apiFetch) return;
+          try {
+            var res = await window.apiFetch('/api/patient/notifications');
+            if (Array.isArray(res)) {
+              var rd0 = getReadNotifIds();
+              liveNotifications = res.map(function(n) {
+                var isRx = n.type === "prescription" || (n.id && String(n.id).startsWith("rx-")) || !!n.prescriptionId;
+                var rxId = n.prescriptionId || (isRx ? parseInt(String(n.id).replace(/\D/g, ''), 10) : null);
+                return {
+                  id: n.id,
+                  type: n.type || (isRx ? "prescription" : "appointment"),
+                  prescriptionId: rxId,
+                  title: lang === "ar" ? (n.titleAr || n.title) : n.title,
+                  titleAr: n.titleAr || n.title,
+                  titleEn: n.title || n.titleAr,
+                  message: lang === "ar" ? (n.messageAr || n.message) : n.message,
+                  messageAr: n.messageAr || n.message,
+                  messageEn: n.message || n.messageAr,
+                  date: n.date || "",
+                  read: rd0.indexOf(n.id) > -1,
+                  status: n.status
+                };
+              });
+              renderTabs();
+              renderNotifs();
+              renderSummary();
+            }
+          } catch (e) {
+            console.warn("Could not load live notifications:", e);
+          }
+        }
+
         function ap() {
           if (Array.isArray(liveAppointments)) {
             return liveAppointments;
           }
-          var u = window.getCurrentUser ? window.getCurrentUser() : null;
-          if (u) {
-            return [];
-          }
-          return arr(K.a).filter(function (a) {
-            return a && typeof a === "object";
-          });
+          return [];
         }
 
         /* static i18n */
@@ -622,10 +676,7 @@
             if (el) el.classList.toggle("active", active === x[0]);
           });
         }
-        document.getElementById("tabs").addEventListener("click", function (e) {
-          var b = e.target.closest("[data-tab]");
-          if (!b) return;
-          var targetTab = b.getAttribute("data-tab");
+        function switchTab(targetTab) {
           active = targetTab;
           try {
             history.replaceState(null, "", "#" + active);
@@ -635,6 +686,12 @@
           } else {
             renderTabs();
           }
+        }
+        document.getElementById("tabs").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-tab]");
+          if (!b) return;
+          var targetTab = b.getAttribute("data-tab");
+          switchTab(targetTab);
         });
 
         /* summary */
@@ -651,15 +708,14 @@
           var un = notifs().filter(function (n) {
             return !n.read;
           }).length;
-          var u = window.getCurrentUser ? window.getCurrentUser() : null;
-          var rc = Array.isArray(liveMedicalRecords)
-            ? liveMedicalRecords.length
-            : (u ? 0 : (arr(K.m).length || SAMPLE_HIST.length));
+          var rc = Array.isArray(liveMedicalRecords) ? liveMedicalRecords.length : 0;
+          var rxCount = rxList().length;
+          var notifCount = notifs().length;
           var c = [
             [up, "cUp", ""],
             [rc, "cRec", ""],
-            [rxList().length, "cRx", ""],
-            [notifs().length, "cNt", un > 0 ? (un + " " + t("cUnread")) : ""],
+            [rxCount, "cRx", ""],
+            [notifCount, "cNt", un > 0 ? (un + " " + t("cUnread")) : ""],
           ];
           document.getElementById("summary").innerHTML = c
             .map(function (x) {
@@ -783,19 +839,41 @@
         }
         document
           .getElementById("apptsOut")
-          .addEventListener("click", function (e) {
+          .addEventListener("click", async function (e) {
             var b = e.target.closest("[data-cancel]");
             if (!b) return;
             var id = b.getAttribute("data-cancel");
             if (!window.confirm(t("confirmCancel"))) return;
             var a = ap(),
-              i = a.findIndex(function (x) {
+              item = a.find(function (x) {
                 return String(x.id) === id;
               });
-            if (i < 0) return;
-            a[i].status = "Cancelled";
-            a[i].cancelledAt = new Date().toISOString();
-            wr(K.a, a);
+            if (!item) return;
+
+            // Call real backend API if appointmentId exists
+            if (window.apiFetch && item.appointmentId) {
+              try {
+                await window.apiFetch('/api/booking/' + item.appointmentId + '/cancel', {
+                  method: 'PUT'
+                });
+              } catch (apiErr) {
+                console.warn("Cancel API error:", apiErr);
+                try {
+                  await window.apiFetch('/api/booking/' + item.appointmentId + '/status', {
+                    method: 'PUT',
+                    body: JSON.stringify({ status: 'Cancelled' })
+                  });
+                } catch (stErr) {
+                  console.warn("Fallback status update error:", stErr);
+                }
+              }
+              await loadLiveAppointments();
+              await loadLiveNotifications();
+              return;
+            }
+
+            item.status = "Cancelled";
+            item.cancelledAt = new Date().toISOString();
             renderAll();
           });
         ["aSearch", "aStatus", "aSort"].forEach(function (i) {
@@ -804,7 +882,7 @@
 
         /* history */
         function renderHist() {
-          var st = liveMedicalRecords || arr(K.m),
+          var st = Array.isArray(liveMedicalRecords) ? liveMedicalRecords : [],
             h = "",
             note = document.getElementById("histNote");
           function pick(o, ks) {
@@ -841,7 +919,10 @@
             );
           }
           if (st.length) {
-            note.textContent = liveMedicalRecords ? "Official Clinical Records from MediCare Electronic Health Records." : t("histStored");
+            if (note) {
+              note.style.display = "block";
+              note.textContent = "Official Clinical Records from MediCare Electronic Health Records.";
+            }
             st.forEach(function (r) {
               if (r && typeof r === "object") {
                 var dStr = pick(r, ["date", "visitDate", "createdAt"]);
@@ -853,25 +934,20 @@
                   pick(r, ["symptoms"]),
                   pick(r, ["treatmentNotes", "treatment", "notes"]),
                   false,
-                  r.attachmentPath || r.attachment
+                  r.attachmentsPath || r.attachmentPath || r.attachment
                 );
               }
             });
+            document.getElementById("histOut").innerHTML = h;
           } else {
-            note.textContent = t("histSample");
-            SAMPLE_HIST.forEach(function (r) {
-              h += row(
-                r.date,
-                r.c[lang],
-                r.d[lang],
-                r.s[lang],
-                r.t[lang],
-                true,
-                null
-              );
-            });
+            if (note) note.style.display = "none";
+            document.getElementById("histOut").innerHTML =
+              '<div class="empty"><h3>' +
+              t("noRecords") +
+              "</h3><p>" +
+              t("noRecordsD") +
+              "</p></div>";
           }
-          document.getElementById("histOut").innerHTML = h;
         }
         var lastFile = null;
         function renderFile() {
@@ -932,8 +1008,9 @@
               return {
                 id: r.id,
                 numericId: r.id,
-                date: r.createdAt ? r.createdAt.slice(0, 10) : "",
+                date: r.createdAt ? r.createdAt.slice(0, 10) : (r.date || ""),
                 clin: r.doctorName || "Doctor",
+                specialty: r.doctorSpecialty || r.specialty || "",
                 appt: r.appointmentId || "",
                 diag: r.diagnosis || "",
                 meds: meds,
@@ -941,40 +1018,7 @@
               };
             });
           }
-          var u = window.getCurrentUser ? window.getCurrentUser() : null;
-          if (u) {
-            return [];
-          }
-          var out = [];
-          arr(K.r).forEach(function (r, i) {
-            if (!r || typeof r !== "object") return;
-            var meds = Array.isArray(r.medications)
-              ? r.medications
-              : Array.isArray(r.items)
-                ? r.items
-                : null;
-            if (!meds)
-              meds = [
-                {
-                  name: r.medicationName || r.medication || r.medicine,
-                  dosage: r.dosage,
-                  frequency: r.frequency,
-                  duration: r.duration,
-                  instructions: r.instructions,
-                },
-              ];
-            out.push({
-              id: r.id || r.prescriptionId || "RX-" + (i + 1),
-              numericId: typeof r.id === "number" ? r.id : null,
-              date: r.date || r.createdAt || "",
-              clin: r.clinicianName || r.clinician || r.doctorName || "",
-              appt: r.appointmentId || "",
-              diag: r.diagnosis || "",
-              meds: meds,
-              fu: r.followUpDate || r.followUp || "",
-            });
-          });
-          return out;
+          return [];
         }
         function renderRx() {
           var l = rxList(),
@@ -996,15 +1040,20 @@
           o.innerHTML = l
             .map(function (r, i) {
               return (
-                '<article class="card rx" data-rx="' +
+                '<article class="card rx" id="rx-card-' +
+                esc(r.id) +
+                '" data-rx="' +
                 i +
+                '" data-rx-id="' +
+                esc(r.id) +
                 '"><h3>' +
                 t("rxId") +
-                ": <bdi>" +
+                ": <bdi>#" +
                 esc(r.id) +
                 '</bdi></h3><div class="kv">' +
                 f("rDate", String(r.date).slice(0, 10)) +
                 f("rClin", r.clin) +
+                (r.specialty ? f("hSpec", r.specialty) : "") +
                 f("rxAppt", r.appt) +
                 f("rDiag", r.diag) +
                 (r.fu ? f("rxFollow", r.fu) : "") +
@@ -1025,11 +1074,13 @@
                   .join("") +
                 '<p class="printNote">' +
                 t("rxFoot") +
-                '</p><p class="noprint"><button class="btn o sm" type="button" data-print="' +
+                '</p><p class="noprint" style="display:flex;gap:8px;margin-top:12px;">' +
+                '<button class="btn sm" type="button" data-print="' +
                 i +
                 '">' +
-                t("print") +
-                "</button></p></article>"
+                '🖨 ' + t("print") +
+                "</button>" +
+                "</p></article>"
               );
             })
             .join("");
@@ -1053,7 +1104,7 @@
                   '<div style="text-align:right;"><span style="font-size:0.85rem;color:#64748b;">Prescription #:</span> <b style="font-family:monospace;font-size:1.1rem;color:#0f172a;">RX-' + esc(p.prescriptionId) + '</b><br><span style="font-size:0.85rem;color:#64748b;">Date:</span> <b>' + esc(p.date || '') + '</b></div>' +
                 '</div>' +
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;background:#f8fafc;padding:12px 16px;border-radius:8px;font-size:0.9rem;">' +
-                  '<div><span style="color:#64748b;">Attending Doctor:</span> <b>' + esc(p.doctorName || 'Dr. Specialist') + '</b></div>' +
+                  '<div><span style="color:#64748b;">Attending Doctor:</span> <b>' + esc(p.doctorName || 'Dr. Specialist') + '</b>' + (p.specialty ? ' <small style="color:#64748b;">(' + esc(p.specialty) + ')</small>' : '') + '</div>' +
                   '<div><span style="color:#64748b;">Appointment Ref:</span> <b>' + esc(p.appointmentId || '—') + '</b></div>' +
                   '<div style="grid-column:1/-1;"><span style="color:#64748b;">Clinical Diagnosis:</span> <b style="color:#0284c7;">' + esc(p.diagnosis || '—') + '</b></div>' +
                 '</div>' +
@@ -1101,6 +1152,21 @@
               } catch (err) {
                 console.warn("Could not fetch print data:", err);
               }
+            }
+
+            if (item) {
+              showPrintPrescriptionModal({
+                prescriptionId: item.id,
+                appointmentId: item.appt,
+                diagnosis: item.diag,
+                followUpDate: item.fu,
+                date: item.date,
+                clinicName: "MediCare Medical Center",
+                doctorName: item.clin,
+                specialty: item.specialty,
+                medicines: item.meds
+              });
+              return;
             }
 
             var card = b.closest(".rx");
@@ -1248,6 +1314,15 @@
         });
 
         /* notifications */
+        function cleanDocPrefix(msg) {
+          if (!msg || typeof msg !== "string") return "";
+          return msg
+            .replace(/\bDr\.\s*Dr\.\s*/gi, "Dr. ")
+            .replace(/\bد\.\s*د\.\s*/g, "د. ")
+            .replace(/\bد\.\s*Dr\.\s*/gi, "د. ")
+            .replace(/\bDr\.\s*د\.\s*/gi, "Dr. ");
+        }
+
         function getReadNotifKey() {
           var u = window.getCurrentUser ? window.getCurrentUser() : null;
           return (u && (u.id || u.email)) ? ("medicareNotifsRead_" + (u.id || u.email)) : K.n;
@@ -1265,6 +1340,67 @@
           return arr(K.n);
         }
 
+        function getDismissedNotifKey() {
+          var u = window.getCurrentUser ? window.getCurrentUser() : null;
+          return (u && (u.id || u.email)) ? ("medicareNotifsDismissed_" + (u.id || u.email)) : "medicareDemoNotifsDismissed";
+        }
+
+        function getDismissedNotifIds() {
+          var key = getDismissedNotifKey();
+          try {
+            var raw = localStorage.getItem(key);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) return parsed;
+            }
+          } catch(e) {}
+          return [];
+        }
+
+        function clearAllNotifications() {
+          var current = notifs();
+          if (!current.length) return;
+          if (!window.confirm(t("confirmClearNotifs"))) return;
+
+          var key = getDismissedNotifKey();
+          var dismissed = getDismissedNotifIds();
+          current.forEach(function (n) {
+            if (dismissed.indexOf(n.id) === -1) dismissed.push(n.id);
+          });
+          try {
+            localStorage.setItem(key, JSON.stringify(dismissed));
+          } catch (e) {}
+
+          if (liveNotifications) {
+            liveNotifications = liveNotifications.filter(function (n) {
+              return dismissed.indexOf(n.id) === -1;
+            });
+          }
+
+          var badge = document.getElementById("notifBadge");
+          if (badge) {
+            badge.textContent = "";
+            badge.style.display = "none";
+            badge.hidden = true;
+          }
+
+          if (window.apiFetch) {
+            window.apiFetch('/api/patient/notifications/clear', {
+              method: 'POST',
+              body: JSON.stringify({ ids: dismissed })
+            }).catch(function () {
+              window.apiFetch('/api/patient/notifications/mark-read', {
+                method: 'POST',
+                body: JSON.stringify({ ids: dismissed })
+              }).catch(function () {});
+            });
+          }
+
+          renderTabs();
+          renderNotifs();
+          renderSummary();
+        }
+
         function markAllNotifsAsRead() {
           var allIds = notifs().map(function (n) { return n.id; });
           var key = getReadNotifKey();
@@ -1277,6 +1413,10 @@
             localStorage.setItem(K.n, JSON.stringify(current));
           } catch (e) {}
 
+          if (liveNotifications) {
+            liveNotifications.forEach(function (n) { n.read = true; });
+          }
+
           var badge = document.getElementById("notifBadge");
           if (badge) {
             badge.textContent = "";
@@ -1285,7 +1425,7 @@
           }
 
           if (window.apiFetch) {
-            window.apiFetch('/api/notifications/mark-read', {
+            window.apiFetch('/api/patient/notifications/mark-read', {
               method: 'POST',
               body: JSON.stringify({ ids: current })
             }).catch(function () {});
@@ -1297,41 +1437,63 @@
         }
 
         function notifs() {
-          var rd0 = getReadNotifIds(),
-            l = [];
-          function add(id, tk, dk, o, date) {
-            l.push({
-              id: id,
-              t: tk,
-              d: fill(t(dk), o),
-              date: date || "",
-              read: rd0.indexOf(id) > -1,
-              tk: tk,
-              dk: dk,
-              o: o,
+          var rd0 = getReadNotifIds();
+          var dismissed = getDismissedNotifIds();
+          var list = [];
+          if (Array.isArray(liveNotifications)) {
+            list = liveNotifications.map(function (n) {
+              var rawTitle = lang === "ar" ? (n.titleAr || n.title) : (n.title || n.titleAr);
+              var rawMsg = lang === "ar" ? (n.messageAr || n.message) : (n.message || n.messageAr);
+              var isRx = n.type === "prescription" || (n.id && String(n.id).startsWith("rx-")) || !!n.prescriptionId;
+              var rxId = n.prescriptionId || (isRx ? parseInt(String(n.id).replace(/\D/g, ''), 10) : null);
+              return {
+                id: n.id,
+                type: n.type || (isRx ? "prescription" : "appointment"),
+                prescriptionId: rxId,
+                title: cleanDocPrefix(rawTitle),
+                message: cleanDocPrefix(rawMsg),
+                date: n.date || "",
+                read: rd0.indexOf(n.id) > -1,
+                status: n.status
+              };
+            });
+          } else {
+            function add(id, tk, dk, o, date, isRx, rxId) {
+              list.push({
+                id: id,
+                type: isRx ? "prescription" : "appointment",
+                prescriptionId: rxId || null,
+                title: cleanDocPrefix(t(tk)),
+                message: cleanDocPrefix(fill(t(dk), o)),
+                date: date || "",
+                read: rd0.indexOf(id) > -1
+              });
+            }
+            ap().forEach(function (a) {
+              var o = {
+                id: a.id,
+                doc: cleanDocPrefix(a.doctorName || ""),
+                date: a.date || "",
+                time: a.time || ""
+              };
+              var s = stOf(a);
+              add("appt-new-" + a.id, "nNew", "nNewD", o, a.date, false);
+              if (s === "Confirmed")
+                add("appt-conf-" + a.id, "nConf", "nConfD", o, a.date, false);
+              if (s === "Cancelled")
+                add("appt-canc-" + a.id, "nCanc", "nCancD", o, a.date, false);
+            });
+            rxList().forEach(function (r) {
+              add("rx-" + r.id, "nRx", "nRxD", { id: r.id }, r.date, true, r.id);
+              if (r.fu)
+                add("fu-" + r.id, "nFu", "nFuD", { id: r.id, date: r.fu }, r.fu, true, r.id);
             });
           }
-          ap().forEach(function (a) {
-            var o = {
-                id: a.id,
-                doc: a.doctorName || "",
-                date: a.date || "",
-                time: a.time || "",
-              },
-              s = stOf(a);
-            add("appt-new-" + a.id, "nNew", "nNewD", o, a.date);
-            if (s === "Confirmed")
-              add("appt-conf-" + a.id, "nConf", "nConfD", o, a.date);
-            if (s === "Cancelled")
-              add("appt-canc-" + a.id, "nCanc", "nCancD", o, a.date);
+          return list.filter(function (n) {
+            return dismissed.indexOf(n.id) === -1;
           });
-          rxList().forEach(function (r) {
-            add("rx-" + r.id, "nRx", "nRxD", { id: r.id }, r.date);
-            if (r.fu)
-              add("fu-" + r.id, "nFu", "nFuD", { id: r.id, date: r.fu }, r.fu);
-          });
-          return l;
         }
+
         function renderNotifs() {
           var l = notifs(),
             o = document.getElementById("notifOut");
@@ -1346,16 +1508,33 @@
           }
           o.innerHTML = l
             .map(function (n) {
+              var title = cleanDocPrefix(n.title || (n.tk ? t(n.tk) : "Notification"));
+              var msg = cleanDocPrefix(n.message || (n.dk ? fill(t(n.dk), n.o) : ""));
+              var isRx = n.type === "prescription" || (n.id && String(n.id).startsWith("rx-")) || !!n.prescriptionId;
+              var rxId = n.prescriptionId || (isRx ? parseInt(String(n.id).replace(/\D/g, ''), 10) : null);
+              var rxDataAttr = (isRx && rxId) ? (' data-open-rx="' + esc(rxId) + '" data-notif-id="' + esc(n.id) + '"') : '';
+              var clickableStyle = (isRx && rxId) ? 'cursor:pointer;' : '';
+              var actionBtn = (isRx && rxId)
+                ? '<button class="btn sm" type="button" data-open-rx="' + esc(rxId) + '" data-notif-id="' + esc(n.id) + '">' + t("viewRx") + '</button>'
+                : '';
+
               return (
                 '<div class="card nt' +
                 (n.read ? "" : " unread") +
+                '"' +
+                rxDataAttr +
+                ' style="' +
+                clickableStyle +
                 '"><div><strong>' +
-                t(n.tk) +
+                esc(title) +
                 '</strong> <span class="tag">' +
                 (n.read ? t("read") : t("unread")) +
+                (n.date ? ' <small style="opacity:0.7;margin-inline-start:8px">' + esc(n.date) + '</small>' : '') +
                 "</span><p>" +
-                fill(t(n.dk), n.o) +
+                esc(msg) +
                 "</p></div>" +
+                '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">' +
+                actionBtn +
                 (n.read
                   ? ""
                   : '<button class="btn o sm" type="button" data-read="' +
@@ -1363,33 +1542,84 @@
                     '">' +
                     t("markRead") +
                     "</button>") +
-                "</div>"
+                "</div></div>"
               );
             })
             .join("");
         }
+
+        function markSingleNotifRead(id) {
+          if (!id) return;
+          var key = getReadNotifKey();
+          var r = getReadNotifIds();
+          if (r.indexOf(id) < 0) r.push(id);
+          try {
+            localStorage.setItem(key, JSON.stringify(r));
+            localStorage.setItem(K.n, JSON.stringify(r));
+          } catch (x) {}
+          if (liveNotifications) {
+            var target = liveNotifications.find(function(n) { return n.id === id; });
+            if (target) target.read = true;
+          }
+          renderTabs();
+          renderNotifs();
+          renderSummary();
+        }
+
+        async function openPrescriptionFromNotif(rxId, notifId) {
+          if (notifId) {
+            markSingleNotifRead(notifId);
+          }
+          switchTab("rx");
+          if (!Array.isArray(livePrescriptions) || !livePrescriptions.length) {
+            await loadLivePrescriptions();
+          }
+          var targetId = String(rxId).replace(/\D/g, '');
+          var targetCard = document.getElementById("rx-card-" + targetId) ||
+                           document.querySelector('[data-rx-id="' + targetId + '"]') ||
+                           document.querySelector('#rxOut article.card.rx');
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+            targetCard.style.transition = "box-shadow 0.3s ease, border-color 0.3s ease";
+            targetCard.style.boxShadow = "0 0 0 3px #0284c7, 0 10px 25px rgba(2, 132, 199, 0.25)";
+            targetCard.style.borderColor = "#0284c7";
+            setTimeout(function() {
+              targetCard.style.boxShadow = "";
+              targetCard.style.borderColor = "";
+            }, 3500);
+          }
+        }
+
         document
           .getElementById("notifOut")
           .addEventListener("click", function (e) {
-            var b = e.target.closest("[data-read]");
-            if (!b) return;
-            var id = b.getAttribute("data-read");
-            var key = getReadNotifKey();
-            var r = getReadNotifIds();
-            if (r.indexOf(id) < 0) r.push(id);
-            try {
-              localStorage.setItem(key, JSON.stringify(r));
-              localStorage.setItem(K.n, JSON.stringify(r));
-            } catch (x) {}
-            renderTabs();
-            renderNotifs();
-            renderSummary();
+            var bRead = e.target.closest("[data-read]");
+            if (bRead) {
+              e.stopPropagation();
+              var id = bRead.getAttribute("data-read");
+              markSingleNotifRead(id);
+              return;
+            }
+
+            var bOpenRx = e.target.closest("[data-open-rx]");
+            if (bOpenRx) {
+              var rxId = bOpenRx.getAttribute("data-open-rx");
+              var notifId = bOpenRx.getAttribute("data-notif-id") || (bOpenRx.closest(".card.nt") ? bOpenRx.closest(".card.nt").getAttribute("data-notif-id") : null);
+              openPrescriptionFromNotif(rxId, notifId);
+              return;
+            }
           });
         document
           .getElementById("readAll")
           .addEventListener("click", function () {
             markAllNotifsAsRead();
           });
+        var clearNotifBtn = document.getElementById("clearAllNotifs");
+        if (clearNotifBtn) {
+          clearNotifBtn.addEventListener("click", function () {
+            clearAllNotifications();
+          });
+        }
 
         /* medicine assistant */
         function renderChips() {
@@ -1539,15 +1769,21 @@
               .build();
 
             connection.on("PrescriptionReady", function (data) {
-              if (typeof toast === "function") {
-                toast("Prescription ready: " + (data.diagnosis || "Medical Prescription"));
-              } else {
-                alert("Prescription ready: " + (data.diagnosis || "Medical Prescription"));
-              }
+              var diag = data.diagnosis || (lang === "ar" ? "وصفة طبية" : "Medical Prescription");
+              toast((lang === "ar" ? "تم إصدار وصفة طبية جديدة: " : "Prescription ready: ") + diag);
               loadLivePrescriptions();
+              loadLiveNotifications();
             });
 
-            connection.start().catch(function (err) {
+            connection.start().then(function () {
+              var u = window.getCurrentUser ? window.getCurrentUser() : null;
+              var pId = (u && (u.id || u.userId)) ? (u.id || u.userId) : null;
+              if (pId) {
+                connection.invoke("JoinPatientGroup", String(pId)).catch(function (err) {
+                  console.warn("Could not join patient group:", err);
+                });
+              }
+            }).catch(function (err) {
               console.warn("SignalR connection notice:", err.message);
             });
           } catch (e) {
@@ -1561,5 +1797,6 @@
         loadLiveAppointments();
         loadLiveMedicalRecords();
         loadLivePrescriptions();
+        loadLiveNotifications();
         initSignalR();
       })();

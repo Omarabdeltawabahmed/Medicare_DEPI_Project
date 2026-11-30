@@ -260,6 +260,38 @@ public class BookingController : ControllerBase
         });
     }
 
+    // PUT: api/booking/{id}/cancel
+    [HttpPut("{id:int}/cancel")]
+    [Authorize(Roles = "Patient,Doctor,Admin")]
+    public async Task<IActionResult> CancelAppointment(int id)
+    {
+        var appointment = await _unitOfWork.Appointments.GetByIdAsync(id);
+        if (appointment == null)
+            return NotFound(new { message = "Appointment not found." });
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!User.IsInRole("Admin") && !User.IsInRole("Doctor") && appointment.PatientId != userId)
+        {
+            return Forbid();
+        }
+
+        if (string.Equals(appointment.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Cannot cancel an already completed appointment." });
+        }
+
+        appointment.Status = "Cancelled";
+        _unitOfWork.Appointments.Update(appointment);
+        await _unitOfWork.SaveAsync();
+
+        return Ok(new
+        {
+            message = "Appointment cancelled successfully.",
+            appointmentId = appointment.Id,
+            status = "Cancelled"
+        });
+    }
+
     // POST: api/booking/initiate
     [HttpPost("initiate")]
     [Authorize(Roles = "Patient,Admin")]
