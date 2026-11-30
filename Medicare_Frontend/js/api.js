@@ -3,7 +3,22 @@
  * Connects Medicare_Frontend to the MediCare ASP.NET Core Backend
  */
 
-const API_BASE_URL = "http://localhost:5175";
+const DEFAULT_API_BASE_URL = "http://localhost:5175";
+
+function getApiBaseUrl() {
+  if (typeof window !== "undefined" && window.API_BASE_URL && typeof window.API_BASE_URL === "string" && window.API_BASE_URL.startsWith("http")) {
+    return window.API_BASE_URL.replace(/\/+$/, "");
+  }
+  try {
+    const saved = localStorage.getItem("medicare_api_base_url");
+    if (saved && typeof saved === "string" && saved.startsWith("http")) {
+      return saved.replace(/\/+$/, "");
+    }
+  } catch (e) { /* ignore */ }
+  return DEFAULT_API_BASE_URL;
+}
+
+const API_BASE_URL = getApiBaseUrl();
 
 const AUTH_STORAGE_KEYS = {
   token: "medicare_token",
@@ -158,9 +173,10 @@ function requireRole(allowedRoles) {
 }
 
 async function apiFetch(endpoint, options = {}) {
+  const baseUrl = getApiBaseUrl();
   const url = endpoint.startsWith("http") 
     ? endpoint 
-    : `${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
+    : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
     
   const headers = new Headers(options.headers || {});
 
@@ -223,11 +239,24 @@ async function apiFetch(endpoint, options = {}) {
     return data;
   } catch (err) {
     console.error(`[API Error] ${options.method || "GET"} ${url}:`, err);
+    var isNetError = (err instanceof TypeError) ||
+      (typeof err.message === "string" && (
+        err.message === "Failed to fetch" ||
+        err.message.toLowerCase().includes("failed to fetch") ||
+        err.message.toLowerCase().includes("networkerror") ||
+        err.message.toLowerCase().includes("load failed")
+      ));
+    if (isNetError) {
+      err.isNetworkError = true;
+      err.userMessage = "Cannot reach MediCare server — please make sure the ASP.NET Core backend is running.";
+    }
     throw err;
   }
 }
 
 // Expose globally for vanilla scripts
+window.DEFAULT_API_BASE_URL = DEFAULT_API_BASE_URL;
+window.getApiBaseUrl = getApiBaseUrl;
 window.API_BASE_URL = API_BASE_URL;
 window.AUTH_STORAGE_KEYS = AUTH_STORAGE_KEYS;
 window.getToken = getToken;

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using MediCare.Data.Context;
 using MediCare.Data.Models;
 using MediCare.Data.UnitOfWork;
@@ -46,12 +47,35 @@ public class PrescriptionsController : ControllerBase
         var appointment = await _context.Appointments
             .Include(a => a.Patient)
             .Include(a => a.Doctor)
+                .ThenInclude(d => d.User)
             .FirstOrDefaultAsync(a => a.Id == dto.AppointmentId);
 
-        var doctorId = appointment?.DoctorId ?? 1;
-        var patientId = appointment?.PatientId ?? "P-101";
+        var doctorId = appointment?.DoctorId ?? (dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? dto.DoctorId.Value : 0);
+        if (doctorId <= 0)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var doctorProfile = await _context.DoctorProfiles.FirstOrDefaultAsync(d => d.UserId == userId);
+            doctorId = doctorProfile?.Id ?? 1;
+        }
+
+        var patientId = appointment?.PatientId;
+        if (string.IsNullOrEmpty(patientId))
+        {
+            patientId = !string.IsNullOrEmpty(dto.PatientId) ? dto.PatientId : "P-101";
+        }
+
         var patientEmail = appointment?.Patient?.Email;
-        var patientName = appointment?.Patient?.FullName ?? "Patient";
+        var patientName = appointment?.Patient?.FullName;
+        if (string.IsNullOrEmpty(patientEmail) || string.IsNullOrEmpty(patientName))
+        {
+            var patientUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == patientId);
+            if (patientUser != null)
+            {
+                patientEmail ??= patientUser.Email;
+                patientName ??= patientUser.FullName;
+            }
+        }
+        patientName ??= "Patient";
 
         var prescription = new Prescription
         {
@@ -97,11 +121,58 @@ public class PrescriptionsController : ControllerBase
     }
 
     [HttpGet("patient/{patientId}")]
+    [HttpGet("my")]
+    [HttpGet("/api/patient/prescriptions")]
     [Authorize(Roles = "Patient,Doctor,Admin")]
-    public async Task<IActionResult> GetByPatient(string patientId)
+    public async Task<IActionResult> GetByPatient(string? patientId = null)
     {
-        var prescriptions = await _unitOfWork.Prescriptions.FindAsync(p => p.PatientId == patientId);
-        return Ok(prescriptions ?? new List<Prescription>());
+        if (string.IsNullOrEmpty(patientId) || patientId == "my")
+        {
+            patientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        }
+
+        if (string.IsNullOrEmpty(patientId))
+        {
+            return Unauthorized();
+        }
+
+        var doctors = await _context.DoctorProfiles
+            .Include(d => d.User)
+            .ToDictionaryAsync(d => d.Id, d => new
+            {
+                Name = d.User != null ? d.User.FullName : "Doctor",
+                Specialty = d.Specialization ?? "General Practice"
+            });
+
+        var prescriptions = await _context.Prescriptions
+            .Include(p => p.Items)
+            .Where(p => p.PatientId == patientId)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+
+        var result = prescriptions.Select(p => new
+        {
+            p.Id,
+            p.AppointmentId,
+            p.Diagnosis,
+            p.FollowUpDate,
+            p.CreatedAt,
+            p.DoctorId,
+            DoctorName = doctors.TryGetValue(p.DoctorId, out var doc) ? doc.Name : "Doctor",
+            DoctorSpecialty = doctors.TryGetValue(p.DoctorId, out var doc2) ? doc2.Specialty : "General Practice",
+            p.PatientId,
+            Items = p.Items.Select(i => new
+            {
+                i.Id,
+                i.MedicineName,
+                i.Dosage,
+                i.Frequency,
+                i.Duration,
+                i.Instructions
+            }).ToList()
+        });
+
+        return Ok(result);
     }
 
     [HttpGet("{prescriptionId:int}/print-data")]
@@ -116,6 +187,13 @@ public class PrescriptionsController : ControllerBase
 
         var items = await _unitOfWork.PrescriptionItems.FindAsync(i => i.PrescriptionId == prescriptionId);
 
+        var doctorProfile = await _context.DoctorProfiles
+            .Include(d => d.User)
+            .FirstOrDefaultAsync(d => d.Id == prescription.DoctorId);
+
+        var doctorName = doctorProfile?.User?.FullName ?? "Dr. Specialist";
+        var doctorSpecialty = doctorProfile?.Specialization ?? "General Practice";
+
         var printData = new
         {
             PrescriptionId = prescription.Id,
@@ -124,7 +202,8 @@ public class PrescriptionsController : ControllerBase
             FollowUpDate = prescription.FollowUpDate?.ToString("yyyy-MM-dd"),
             Date = prescription.CreatedAt.ToString("yyyy-MM-dd hh:mm tt"),
             ClinicName = "MediCare Clinic",
-            DoctorName = "Dr. Sameh Mohamed",
+            DoctorName = doctorName,
+            Specialty = doctorSpecialty,
             Medicines = items.Select(i => new
             {
                 Name = i.MedicineName,

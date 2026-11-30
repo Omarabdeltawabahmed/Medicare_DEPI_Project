@@ -56,6 +56,14 @@
         margin: 0 0 12px;
         font-size: 1.25rem;
       }
+      main > h2,
+      h2[data-i="anTitle"] {
+        width: 100%;
+        max-width: 1210px;
+        margin-inline: auto;
+        margin-block: 20px 12px;
+        padding-inline: 0;
+      }
       h3 {
         margin: 0 0 6px;
         color: var(--d);

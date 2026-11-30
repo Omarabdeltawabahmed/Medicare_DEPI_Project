@@ -75,6 +75,7 @@
         errNoAccountsLink: 'Create an account',
         errNoAccountsAfter: 'to get started.',
         errInvalidRole: 'This account does not have a valid role (Patient, Doctor, or Admin), so sign-in was stopped.',
+        errServerUnreachable: 'Cannot reach MediCare server — please make sure the ASP.NET Core backend is running.',
         errStorage: 'Something went wrong while signing in. Please try again.',
         successLogin: 'Signed in successfully. Redirecting to your dashboard…',
         signedInAs: 'You are already signed in as',
@@ -136,6 +137,7 @@
         errNoAccountsLink: 'أنشئ حسابًا',
         errNoAccountsAfter: 'للبدء.',
         errInvalidRole: 'هذا الحساب ليس له دور صالح (مريض أو طبيب أو مسؤول)، لذلك تم إيقاف تسجيل الدخول.',
+        errServerUnreachable: 'تعذّر الاتصال بخادم ميدي كير — يُرجى التأكد من تشغيل خادم النظام.',
         errStorage: 'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.',
         successLogin: 'تم تسجيل الدخول بنجاح. جارٍ تحويلك إلى لوحة التحكم…',
         signedInAs: 'أنت مسجّل الدخول بالفعل باسم',
@@ -507,7 +509,18 @@
         if (err.status === 401 || err.status === 400) {
           return { status: 'invalid' };
         }
-        return { status: 'error', message: err.message };
+        var isNetwork = (err && err.isNetworkError) ||
+          (err && err.name === 'TypeError') ||
+          (err && typeof err.message === 'string' && (
+            err.message === 'Failed to fetch' ||
+            err.message.toLowerCase().includes('failed to fetch') ||
+            err.message.toLowerCase().includes('networkerror') ||
+            err.message.toLowerCase().includes('load failed')
+          ));
+        if (isNetwork) {
+          return { status: 'error', message: 'errServerUnreachable' };
+        }
+        return { status: 'error', message: err.message || 'errStorage' };
       }
     }
 
@@ -637,7 +650,11 @@
         updateSubmitState();
 
         if (result.status === 'error') {
-          setFormMessage('error', result.message || 'errStorage');
+          var errKey = result.message || 'errStorage';
+          if (errKey === 'Failed to fetch' || (typeof errKey === 'string' && errKey.toLowerCase().includes('failed to fetch'))) {
+            errKey = 'errServerUnreachable';
+          }
+          setFormMessage('error', errKey);
         } else {
           setFormMessage('error', 'errInvalidCreds');
           if (els.password) {
@@ -648,7 +665,11 @@
       }).catch(function (err) {
         state.submitting = false;
         updateSubmitState();
-        setFormMessage('error', (err && err.message) ? err.message : 'errStorage');
+        var msg = (err && err.message) ? err.message : 'errStorage';
+        if (msg === 'Failed to fetch' || (typeof msg === 'string' && msg.toLowerCase().includes('failed to fetch')) || (err && err.isNetworkError)) {
+          msg = 'errServerUnreachable';
+        }
+        setFormMessage('error', msg);
       });
 
       return false;

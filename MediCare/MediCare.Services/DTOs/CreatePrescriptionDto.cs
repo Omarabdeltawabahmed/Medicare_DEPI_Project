@@ -12,6 +12,10 @@ public class CreatePrescriptionDto
 
     public DateTime? FollowUpDate { get; set; }
 
+    public string? PatientId { get; set; }
+
+    public int? DoctorId { get; set; }
+
     [Required(ErrorMessage = "Medicines list cannot be empty")]
     [MinLength(1, ErrorMessage = "Prescription must contain at least one medicine")]
     public List<PrescriptionItemDto> Medicines { get; set; } = new List<PrescriptionItemDto>();
