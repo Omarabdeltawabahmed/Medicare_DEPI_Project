@@ -4,18 +4,193 @@
  */
 
 const DEFAULT_API_BASE_URL = "http://localhost:5175";
+const API_BASE_STORAGE_KEY = "medicare_api_base_url";
+
+// Capture any explicit override set before api.js loads
+const _explicitWindowApiUrl =
+  typeof window !== "undefined" &&
+  typeof window.API_BASE_URL === "string" &&
+  /^https?:\/\/[^/\s]+/i.test(window.API_BASE_URL.trim())
+    ? window.API_BASE_URL.trim().replace(/\/+$/, "")
+    : null;
+
+let _resolvedApiBaseUrl = null;
+let _apiDiscoveryPromise = null;
+let _initialPublishedApiUrl = null;
+
+function normalizeBaseUrl(url) {
+  if (typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!/^https?:\/\/[^/\s]+/i.test(trimmed)) return null;
+  return trimmed.replace(/\/+$/, "");
+}
+
+function getSavedApiBaseUrl() {
+  try {
+    return normalizeBaseUrl(localStorage.getItem(API_BASE_STORAGE_KEY));
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearSavedApiBaseUrl() {
+  try {
+    localStorage.removeItem(API_BASE_STORAGE_KEY);
+  } catch (e) { /* ignore */ }
+}
+
+function getCandidateApiBaseUrls() {
+  const candidates = [];
+  const add = (url) => {
+    const norm = normalizeBaseUrl(url);
+    if (norm && !candidates.includes(norm)) {
+      candidates.push(norm);
+    }
+  };
+
+  if (_explicitWindowApiUrl) {
+    add(_explicitWindowApiUrl);
+  }
+
+  // If served directly from the ASP.NET Core backend origin, prioritize same-origin
+  if (
+    typeof window !== "undefined" &&
+    window.location &&
+    typeof window.location.origin === "string" &&
+    /^https?:/i.test(window.location.protocol) &&
+    (window.location.port === "5175" || window.location.port === "7175" || window.location.port === "55341")
+  ) {
+    add(window.location.origin);
+  }
+
+  add(DEFAULT_API_BASE_URL);
+  add("http://127.0.0.1:5175");
+  add("https://localhost:5175");
+  add("https://localhost:7175");
+  add("http://localhost:55341");
+
+  return candidates;
+}
 
 function getApiBaseUrl() {
-  if (typeof window !== "undefined" && window.API_BASE_URL && typeof window.API_BASE_URL === "string" && window.API_BASE_URL.startsWith("http")) {
-    return window.API_BASE_URL.replace(/\/+$/, "");
+  if (_resolvedApiBaseUrl) {
+    return _resolvedApiBaseUrl;
   }
-  try {
-    const saved = localStorage.getItem("medicare_api_base_url");
-    if (saved && typeof saved === "string" && saved.startsWith("http")) {
-      return saved.replace(/\/+$/, "");
-    }
-  } catch (e) { /* ignore */ }
+  const runtimeOverride =
+    typeof window !== "undefined" && window.API_BASE_URL
+      ? normalizeBaseUrl(window.API_BASE_URL)
+      : null;
+  if (_explicitWindowApiUrl) {
+    return runtimeOverride || _explicitWindowApiUrl;
+  }
+  if (runtimeOverride && _initialPublishedApiUrl && runtimeOverride !== _initialPublishedApiUrl) {
+    return runtimeOverride;
+  }
+  const saved = getSavedApiBaseUrl();
+  if (saved) {
+    return saved;
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.location &&
+    /^https?:/i.test(window.location.protocol) &&
+    (window.location.port === "5175" || window.location.port === "7175" || window.location.port === "55341")
+  ) {
+    return normalizeBaseUrl(window.location.origin) || DEFAULT_API_BASE_URL;
+  }
   return DEFAULT_API_BASE_URL;
+}
+
+async function probeApiBaseUrl(baseUrl, timeoutMs = 1500) {
+  const norm = normalizeBaseUrl(baseUrl);
+  if (!norm || typeof fetch !== "function") return false;
+
+  async function tryEndpoint(path) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(`${norm}${path}`, {
+        method: "GET",
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined
+      });
+      return res;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  try {
+    const healthRes = await tryEndpoint("/api/health");
+    if (healthRes.ok) {
+      return true;
+    }
+    if (healthRes.status === 404) {
+      const specRes = await tryEndpoint("/api/specialties");
+      return specRes.ok;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function discoverApiBaseUrl(forceReprobe = false) {
+  if (!forceReprobe && _resolvedApiBaseUrl) {
+    return _resolvedApiBaseUrl;
+  }
+  if (forceReprobe) {
+    _resolvedApiBaseUrl = null;
+    _apiDiscoveryPromise = null;
+  }
+  if (_apiDiscoveryPromise) {
+    return _apiDiscoveryPromise;
+  }
+
+  _apiDiscoveryPromise = (async () => {
+    const saved = getSavedApiBaseUrl();
+    if (saved) {
+      const savedOk = await probeApiBaseUrl(saved);
+      if (savedOk) {
+        _resolvedApiBaseUrl = saved;
+        if (typeof window !== "undefined") window.API_BASE_URL = saved;
+        return saved;
+      }
+      // Clear stale/invalid localStorage override
+      clearSavedApiBaseUrl();
+    }
+
+    const candidates = getCandidateApiBaseUrls();
+    if (!candidates.length) return null;
+
+    // Fast path: probe the primary candidate first
+    const primary = candidates[0];
+    if (await probeApiBaseUrl(primary)) {
+      _resolvedApiBaseUrl = primary;
+      if (typeof window !== "undefined") window.API_BASE_URL = primary;
+      return primary;
+    }
+
+    // Fallback path: probe remaining candidates in parallel and pick highest priority
+    const rest = candidates.slice(1);
+    if (rest.length > 0) {
+      const checks = await Promise.all(
+        rest.map(async (url) => ({ url, ok: await probeApiBaseUrl(url) }))
+      );
+      const match = checks.find((c) => c.ok);
+      if (match) {
+        _resolvedApiBaseUrl = match.url;
+        if (typeof window !== "undefined") window.API_BASE_URL = match.url;
+        return match.url;
+      }
+    }
+
+    return null;
+  })().finally(() => {
+    _apiDiscoveryPromise = null;
+  });
+
+  return _apiDiscoveryPromise;
 }
 
 const API_BASE_URL = getApiBaseUrl();
@@ -172,12 +347,26 @@ function requireRole(allowedRoles) {
   return user;
 }
 
+function isNetworkFetchError(err) {
+  if (!err || err.name === "AbortError") return false;
+  const msg = typeof err.message === "string" ? err.message.toLowerCase() : "";
+  return Boolean(
+    err instanceof TypeError ||
+      err.name === "TypeError" ||
+      msg.includes("failed to fetch") ||
+      msg.includes("fetch failed") ||
+      msg.includes("networkerror") ||
+      msg.includes("load failed")
+  );
+}
+
 async function apiFetch(endpoint, options = {}) {
-  const baseUrl = getApiBaseUrl();
-  const url = endpoint.startsWith("http") 
-    ? endpoint 
-    : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
-    
+  const isAbsoluteUrl = typeof endpoint === "string" && endpoint.startsWith("http");
+  const normalizedEndpoint =
+    typeof endpoint === "string"
+      ? `${endpoint.startsWith("/") ? "" : "/"}${endpoint}`
+      : "";
+
   const headers = new Headers(options.headers || {});
 
   const token = getToken();
@@ -194,8 +383,9 @@ async function apiFetch(endpoint, options = {}) {
     headers
   };
 
-  try {
-    const response = await fetch(url, config);
+  async function executeRequest(targetBaseUrl) {
+    const targetUrl = isAbsoluteUrl ? endpoint : `${targetBaseUrl}${normalizedEndpoint}`;
+    const response = await fetch(targetUrl, config);
 
     if (response.status === 401) {
       clearAuthSession();
@@ -223,8 +413,8 @@ async function apiFetch(endpoint, options = {}) {
       if (data && typeof data === "object") {
         if (data.message) errorMessage = data.message;
         else if (data.errors) {
-          errorMessage = Array.isArray(data.errors) 
-            ? data.errors.join(", ") 
+          errorMessage = Array.isArray(data.errors)
+            ? data.errors.join(", ")
             : Object.values(data.errors).flat().join(", ");
         }
       } else if (typeof data === "string" && data.length > 0) {
@@ -237,16 +427,33 @@ async function apiFetch(endpoint, options = {}) {
     }
 
     return data;
+  }
+
+  let attemptedBaseUrl = getApiBaseUrl();
+  try {
+    return await executeRequest(attemptedBaseUrl);
   } catch (err) {
-    console.error(`[API Error] ${options.method || "GET"} ${url}:`, err);
-    var isNetError = (err instanceof TypeError) ||
-      (typeof err.message === "string" && (
-        err.message === "Failed to fetch" ||
-        err.message.toLowerCase().includes("failed to fetch") ||
-        err.message.toLowerCase().includes("networkerror") ||
-        err.message.toLowerCase().includes("load failed")
-      ));
-    if (isNetError) {
+    const canRetryDiscovery =
+      !isAbsoluteUrl &&
+      isNetworkFetchError(err) &&
+      !(options.signal && options.signal.aborted);
+
+    if (canRetryDiscovery) {
+      clearSavedApiBaseUrl();
+      const discoveredBaseUrl = await discoverApiBaseUrl(true);
+      if (discoveredBaseUrl) {
+        attemptedBaseUrl = discoveredBaseUrl;
+        try {
+          return await executeRequest(discoveredBaseUrl);
+        } catch (retryErr) {
+          err = retryErr;
+        }
+      }
+    }
+
+    const failedUrl = isAbsoluteUrl ? endpoint : `${attemptedBaseUrl}${normalizedEndpoint}`;
+    console.error(`[API Error] ${options.method || "GET"} ${failedUrl}:`, err);
+    if (isNetworkFetchError(err)) {
       err.isNetworkError = true;
       err.userMessage = "Cannot reach MediCare server — please make sure the ASP.NET Core backend is running.";
     }
@@ -257,7 +464,10 @@ async function apiFetch(endpoint, options = {}) {
 // Expose globally for vanilla scripts
 window.DEFAULT_API_BASE_URL = DEFAULT_API_BASE_URL;
 window.getApiBaseUrl = getApiBaseUrl;
+window.discoverApiBaseUrl = discoverApiBaseUrl;
+window.probeApiBaseUrl = probeApiBaseUrl;
 window.API_BASE_URL = API_BASE_URL;
+_initialPublishedApiUrl = API_BASE_URL;
 window.AUTH_STORAGE_KEYS = AUTH_STORAGE_KEYS;
 window.getToken = getToken;
 window.getCurrentUser = getCurrentUser;
@@ -267,6 +477,11 @@ window.clearAuthSession = clearAuthSession;
 window.isTokenExpired = isTokenExpired;
 window.requireRole = requireRole;
 window.apiFetch = apiFetch;
+
+// Proactively validate saved API URL and resolve active backend on page load
+if (typeof window !== "undefined" && typeof fetch === "function") {
+  discoverApiBaseUrl(false).catch(() => { /* ignore background probe failure */ });
+}
 
 // Immediate execution auth guard: only login.html and register.html are public
 (function enforceAuthGuard() {

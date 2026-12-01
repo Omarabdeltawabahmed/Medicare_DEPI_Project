@@ -128,6 +128,7 @@
             confirmClearNotifs: "Clear all notifications? This cannot be undone.",
             markRead: "Mark as read",
             viewRx: "View Prescription",
+            rxPat: "Patient",
             unread: "Unread",
             read: "Read",
             nEmpty: "No notifications yet",
@@ -266,6 +267,7 @@
             confirmClearNotifs: "هل تريد مسح جميع الإشعارات؟ لا يمكن التراجع عن هذا الإجراء.",
             markRead: "تعيين كمقروء",
             viewRx: "عرض الوصفة الطبية",
+            rxPat: "المريض",
             unread: "غير مقروء",
             read: "مقروء",
             nEmpty: "لا توجد إشعارات بعد",
@@ -439,6 +441,12 @@
             return esc(o[k]);
           });
         }
+        function isAdmin() {
+          var u = window.getCurrentUser ? window.getCurrentUser() : null;
+          if (!u) return false;
+          var r = u.role || (Array.isArray(u.roles) && u.roles[0]) || "";
+          return String(r).toLowerCase() === "admin" || (Array.isArray(u.roles) && u.roles.some(function (x) { return String(x).toLowerCase() === "admin"; }));
+        }
         function toast(m) {
           var f = document.getElementById("floatToast");
           if (!f) {
@@ -535,9 +543,9 @@
           if (!window.apiFetch) return;
           var u = window.getCurrentUser ? window.getCurrentUser() : null;
           var pId = (u && (u.id || u.userId)) ? (u.id || u.userId) : null;
-          if (!pId) return;
           try {
-            var res = await window.apiFetch('/api/medical-records/patient/' + pId);
+            var url = isAdmin() ? '/api/patient/medical-records' : (pId ? ('/api/medical-records/patient/' + pId) : '/api/patient/medical-records');
+            var res = await window.apiFetch(url);
             if (Array.isArray(res)) {
               liveMedicalRecords = res;
               renderHist();
@@ -553,7 +561,7 @@
           var u = window.getCurrentUser ? window.getCurrentUser() : null;
           var pId = (u && (u.id || u.userId)) ? (u.id || u.userId) : null;
           try {
-            var url = pId ? ('/api/prescriptions/patient/' + pId) : '/api/patient/prescriptions';
+            var url = isAdmin() ? '/api/patient/prescriptions' : (pId ? ('/api/prescriptions/patient/' + pId) : '/api/patient/prescriptions');
             var res = await window.apiFetch(url);
             if (Array.isArray(res)) {
               livePrescriptions = res;
@@ -891,12 +899,14 @@
             }
             return "—";
           }
-          function row(date, c, d, s, tr, fict, attach) {
+          function row(date, c, d, s, tr, fict, attach, patName) {
             return (
               '<div class="card rec"><h3>' +
               esc(d) +
               (fict ? ' <span class="tag">' + t("fictional") + "</span>" : "") +
-              '</h3><div class="kv"><div><small>' +
+              '</h3><div class="kv">' +
+              (patName ? ('<div><small>' + t("rxPat") + '</small><b>' + esc(patName) + '</b></div>') : '') +
+              '<div><small>' +
               t("rDate") +
               "</small>" +
               esc(date) +
@@ -927,6 +937,7 @@
               if (r && typeof r === "object") {
                 var dStr = pick(r, ["date", "visitDate", "createdAt"]);
                 if (dStr && dStr.length > 10) dStr = dStr.slice(0, 10);
+                var patName = r.patientName || (r.patient && r.patient.fullName) || "";
                 h += row(
                   dStr,
                   pick(r, ["clinician", "clinicianName", "doctorName"]) || "Doctor",
@@ -934,7 +945,8 @@
                   pick(r, ["symptoms"]),
                   pick(r, ["treatmentNotes", "treatment", "notes"]),
                   false,
-                  r.attachmentsPath || r.attachmentPath || r.attachment
+                  r.attachmentsPath || r.attachmentPath || r.attachment,
+                  patName
                 );
               }
             });
@@ -1008,6 +1020,8 @@
               return {
                 id: r.id,
                 numericId: r.id,
+                patientName: r.patientName || r.patient || "",
+                patientId: r.patientId || "",
                 date: r.createdAt ? r.createdAt.slice(0, 10) : (r.date || ""),
                 clin: r.doctorName || "Doctor",
                 specialty: r.doctorSpecialty || r.specialty || "",
@@ -1051,6 +1065,7 @@
                 ": <bdi>#" +
                 esc(r.id) +
                 '</bdi></h3><div class="kv">' +
+                ((isAdmin() || r.patientName) ? f("rxPat", r.patientName) : "") +
                 f("rDate", String(r.date).slice(0, 10)) +
                 f("rClin", r.clin) +
                 (r.specialty ? f("hSpec", r.specialty) : "") +
@@ -1106,6 +1121,7 @@
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;background:#f8fafc;padding:12px 16px;border-radius:8px;font-size:0.9rem;">' +
                   '<div><span style="color:#64748b;">Attending Doctor:</span> <b>' + esc(p.doctorName || 'Dr. Specialist') + '</b>' + (p.specialty ? ' <small style="color:#64748b;">(' + esc(p.specialty) + ')</small>' : '') + '</div>' +
                   '<div><span style="color:#64748b;">Appointment Ref:</span> <b>' + esc(p.appointmentId || '—') + '</b></div>' +
+                  (p.patientName ? '<div style="grid-column:1/-1;"><span style="color:#64748b;">' + t("rxPat") + ':</span> <b>' + esc(p.patientName) + '</b></div>' : '') +
                   '<div style="grid-column:1/-1;"><span style="color:#64748b;">Clinical Diagnosis:</span> <b style="color:#0284c7;">' + esc(p.diagnosis || '—') + '</b></div>' +
                 '</div>' +
                 '<h4 style="margin:0 0 10px;font-size:1rem;color:#0f172a;">Prescribed Medications</h4>' +
@@ -1158,6 +1174,7 @@
               showPrintPrescriptionModal({
                 prescriptionId: item.id,
                 appointmentId: item.appt,
+                patientName: item.patientName,
                 diagnosis: item.diag,
                 followUpDate: item.fu,
                 date: item.date,
@@ -1576,8 +1593,33 @@
           }
           var targetId = String(rxId).replace(/\D/g, '');
           var targetCard = document.getElementById("rx-card-" + targetId) ||
-                           document.querySelector('[data-rx-id="' + targetId + '"]') ||
-                           document.querySelector('#rxOut article.card.rx');
+                           document.querySelector('[data-rx-id="' + targetId + '"]');
+
+          if (!targetCard && targetId && window.apiFetch) {
+            try {
+              var fetchedRx = await window.apiFetch('/api/prescriptions/' + targetId);
+              if (fetchedRx && (fetchedRx.id || fetchedRx.prescriptionId)) {
+                if (!Array.isArray(livePrescriptions)) livePrescriptions = [];
+                var exists = livePrescriptions.some(function(p) {
+                  return String(p.id) === String(fetchedRx.id || fetchedRx.prescriptionId);
+                });
+                if (!exists) {
+                  livePrescriptions.unshift(fetchedRx);
+                  renderRx();
+                  renderSummary();
+                }
+                targetCard = document.getElementById("rx-card-" + targetId) ||
+                             document.querySelector('[data-rx-id="' + targetId + '"]');
+              }
+            } catch (e) {
+              console.warn("Could not fetch prescription #" + targetId + ":", e);
+            }
+          }
+
+          if (!targetCard) {
+            targetCard = document.querySelector('#rxOut article.card.rx');
+          }
+
           if (targetCard) {
             targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
             targetCard.style.transition = "box-shadow 0.3s ease, border-color 0.3s ease";

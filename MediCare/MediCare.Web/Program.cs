@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using MediCare.Data.UnitOfWork;
@@ -243,15 +244,50 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+var webRootPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+if (!Directory.Exists(webRootPath))
+{
+    Directory.CreateDirectory(webRootPath);
+}
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(webRootPath)
+});
+
+var frontendPath = new[]
+{
+    Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "..", "Medicare_Frontend")),
+    Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "Medicare_Frontend"))
+}.FirstOrDefault(Directory.Exists);
+
+if (!string.IsNullOrEmpty(frontendPath))
+{
+    var frontendProvider = new PhysicalFileProvider(frontendPath);
+    app.UseDefaultFiles(new DefaultFilesOptions
+    {
+        FileProvider = frontendProvider
+    });
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = frontendProvider
+    });
+}
 
 app.UseAuthentication();
 
 app.UseAuthorization();
 
 // =====================================
-// 14. Map Controllers & Hubs
+// 14. Map Controllers, Health & Hubs
 // =====================================
+
+app.MapGet("/api/health", () => Results.Ok(new
+{
+    status = "healthy",
+    service = "MediCare.Web",
+    timestamp = DateTime.UtcNow
+})).AllowAnonymous();
 
 app.MapControllers();
 

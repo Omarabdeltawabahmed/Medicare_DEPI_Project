@@ -66,9 +66,9 @@ Build a maintainable and scalable application.
 Gain practical experience working as a development team.
 
 ## Project Status
-### Currently under development
+### Completed — Full-Stack Release v1.0
 
-More features and improvements will be added as development progresses.
+All core modules — including Patient, Doctor, and Admin portals, appointment booking with Stripe deposit integration, electronic prescriptions, real-time notifications, and bilingual (EN/AR) support — are fully implemented and tested.
 
 DEPI — Digital Egypt Pioneers Initiative
 

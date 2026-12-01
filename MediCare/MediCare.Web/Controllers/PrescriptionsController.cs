@@ -126,12 +126,10 @@ public class PrescriptionsController : ControllerBase
     [Authorize(Roles = "Patient,Doctor,Admin")]
     public async Task<IActionResult> GetByPatient(string? patientId = null)
     {
-        if (string.IsNullOrEmpty(patientId) || patientId == "my")
-        {
-            patientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        }
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdmin = User.IsInRole("Admin");
 
-        if (string.IsNullOrEmpty(patientId))
+        if (string.IsNullOrEmpty(currentUserId))
         {
             return Unauthorized();
         }
@@ -144,9 +142,28 @@ public class PrescriptionsController : ControllerBase
                 Specialty = d.Specialization ?? "General Practice"
             });
 
-        var prescriptions = await _context.Prescriptions
+        var patients = await _context.Users
+            .ToDictionaryAsync(u => u.Id, u => new
+            {
+                Name = u.FullName ?? u.UserName ?? "Patient",
+                Email = u.Email ?? ""
+            });
+
+        var query = _context.Prescriptions
             .Include(p => p.Items)
-            .Where(p => p.PatientId == patientId)
+            .AsQueryable();
+
+        if (!isAdmin)
+        {
+            var targetId = string.IsNullOrEmpty(patientId) || patientId == "my" ? currentUserId : patientId;
+            query = query.Where(p => p.PatientId == targetId);
+        }
+        else if (!string.IsNullOrEmpty(patientId) && patientId != "my" && patientId != "all" && patientId != currentUserId)
+        {
+            query = query.Where(p => p.PatientId == patientId);
+        }
+
+        var prescriptions = await query
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
 
@@ -161,6 +178,8 @@ public class PrescriptionsController : ControllerBase
             DoctorName = doctors.TryGetValue(p.DoctorId, out var doc) ? doc.Name : "Doctor",
             DoctorSpecialty = doctors.TryGetValue(p.DoctorId, out var doc2) ? doc2.Specialty : "General Practice",
             p.PatientId,
+            PatientName = patients.TryGetValue(p.PatientId, out var pat) ? pat.Name : "Patient",
+            PatientEmail = patients.TryGetValue(p.PatientId, out var pat2) ? pat2.Email : "",
             Items = p.Items.Select(i => new
             {
                 i.Id,
@@ -173,6 +192,47 @@ public class PrescriptionsController : ControllerBase
         });
 
         return Ok(result);
+    }
+
+    [HttpGet("{prescriptionId:int}")]
+    [Authorize(Roles = "Patient,Doctor,Admin")]
+    public async Task<IActionResult> GetById(int prescriptionId)
+    {
+        var p = await _context.Prescriptions
+            .Include(p => p.Items)
+            .FirstOrDefaultAsync(p => p.Id == prescriptionId);
+
+        if (p == null) return NotFound(new { message = "Prescription not found." });
+
+        var doctor = await _context.DoctorProfiles
+            .Include(d => d.User)
+            .FirstOrDefaultAsync(d => d.Id == p.DoctorId);
+
+        var patient = await _context.Users.FirstOrDefaultAsync(u => u.Id == p.PatientId);
+
+        return Ok(new
+        {
+            p.Id,
+            p.AppointmentId,
+            p.Diagnosis,
+            p.FollowUpDate,
+            p.CreatedAt,
+            p.DoctorId,
+            DoctorName = doctor?.User?.FullName ?? "Doctor",
+            DoctorSpecialty = doctor?.Specialization ?? "General Practice",
+            p.PatientId,
+            PatientName = patient?.FullName ?? "Patient",
+            PatientEmail = patient?.Email ?? "",
+            Items = p.Items.Select(i => new
+            {
+                i.Id,
+                i.MedicineName,
+                i.Dosage,
+                i.Frequency,
+                i.Duration,
+                i.Instructions
+            }).ToList()
+        });
     }
 
     [HttpGet("{prescriptionId:int}/print-data")]
@@ -194,6 +254,9 @@ public class PrescriptionsController : ControllerBase
         var doctorName = doctorProfile?.User?.FullName ?? "Dr. Specialist";
         var doctorSpecialty = doctorProfile?.Specialization ?? "General Practice";
 
+        var patientUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == prescription.PatientId);
+        var patientName = patientUser?.FullName ?? "Patient";
+
         var printData = new
         {
             PrescriptionId = prescription.Id,
@@ -204,6 +267,7 @@ public class PrescriptionsController : ControllerBase
             ClinicName = "MediCare Clinic",
             DoctorName = doctorName,
             Specialty = doctorSpecialty,
+            PatientName = patientName,
             Medicines = items.Select(i => new
             {
                 Name = i.MedicineName,
