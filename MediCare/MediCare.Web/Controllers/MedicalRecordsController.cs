@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using MediCare.Data.Context;
 using MediCare.Data.Models;
 using MediCare.Data.UnitOfWork;
 using MediCare.Services.Interfaces;
@@ -13,11 +16,16 @@ public class MedicalRecordsController : ControllerBase
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IFileService _fileService;
+    private readonly ApplicationDbContext _context;
 
-    public MedicalRecordsController(IUnitOfWork unitOfWork, IFileService fileService)
+    public MedicalRecordsController(
+        IUnitOfWork unitOfWork,
+        IFileService fileService,
+        ApplicationDbContext context)
     {
         _unitOfWork = unitOfWork;
         _fileService = fileService;
+        _context = context;
     }
 
     [HttpPost("upload-attachment")]
@@ -60,10 +68,54 @@ public class MedicalRecordsController : ControllerBase
     }
 
     [HttpGet("patient/{patientId}")]
+    [HttpGet("my")]
+    [HttpGet("/api/patient/medical-records")]
     [Authorize(Roles = "Patient,Doctor,Admin")]
-    public async Task<IActionResult> GetByPatientId(string patientId)
+    public async Task<IActionResult> GetByPatientId(string? patientId = null)
     {
-        var records = await _unitOfWork.MedicalRecords.FindAsync(r => r.PatientId == patientId);
-        return Ok(records ?? new List<MedicalRecord>());
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdmin = User.IsInRole("Admin");
+
+        var appts = await _context.Appointments
+            .Include(a => a.Doctor)
+                .ThenInclude(d => d.User)
+            .ToDictionaryAsync(a => a.Id, a => new
+            {
+                Date = a.AppointmentDate.ToString("yyyy-MM-dd"),
+                Doctor = a.Doctor != null && a.Doctor.User != null ? a.Doctor.User.FullName : "Doctor"
+            });
+
+        var patients = await _context.Users
+            .ToDictionaryAsync(u => u.Id, u => u.FullName ?? "Patient");
+
+        var query = _context.MedicalRecords.AsQueryable();
+
+        if (!isAdmin)
+        {
+            var targetId = string.IsNullOrEmpty(patientId) || patientId == "my" ? currentUserId : patientId;
+            query = query.Where(r => r.PatientId == targetId);
+        }
+        else if (!string.IsNullOrEmpty(patientId) && patientId != "my" && patientId != "all" && patientId != currentUserId)
+        {
+            query = query.Where(r => r.PatientId == patientId);
+        }
+
+        var records = await query.OrderByDescending(r => r.Id).ToListAsync();
+
+        var result = records.Select(r => new
+        {
+            r.Id,
+            r.AppointmentId,
+            r.PatientId,
+            PatientName = patients.TryGetValue(r.PatientId, out var pName) ? pName : "Patient",
+            r.Diagnosis,
+            r.Symptoms,
+            r.TreatmentNotes,
+            r.AttachmentsPath,
+            VisitDate = appts.TryGetValue(r.AppointmentId, out var aInfo) ? aInfo.Date : "",
+            DoctorName = appts.TryGetValue(r.AppointmentId, out var aInfo2) ? aInfo2.Doctor : "Doctor"
+        });
+
+        return Ok(result);
     }
 }
