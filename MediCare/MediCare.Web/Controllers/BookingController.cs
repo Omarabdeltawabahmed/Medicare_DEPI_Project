@@ -437,13 +437,9 @@ public class BookingController : ControllerBase
         var slotAlreadyBooked = doctorAppointments.Any(a =>
             a.TimeSlot == timeSlot);
 
-        if (slotAlreadyBooked)
-        {
-            return Conflict(new
-            {
-                message = "This appointment slot is already booked."
-            });
-        }
+        var isClinicPay =
+            string.Equals(dto.PaymentMethod, "later", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(dto.PaymentMethod, "clinic", StringComparison.OrdinalIgnoreCase);
 
         var totalFee = doctor.ConsultationFee;
 
@@ -451,6 +447,55 @@ public class BookingController : ControllerBase
             totalFee * 0.25m,
             2,
             MidpointRounding.AwayFromZero);
+
+        // If the same patient already holds an active PendingPayment reservation on this exact slot, reuse/update it cleanly
+        var existingPending = doctorAppointments.FirstOrDefault(a =>
+            a.TimeSlot == timeSlot &&
+            a.PatientId == patientId &&
+            string.Equals(a.Status, "PendingPayment", StringComparison.OrdinalIgnoreCase));
+
+        if (existingPending != null)
+        {
+            if (isClinicPay)
+            {
+                existingPending.Status = "Pending";
+                existingPending.PaymentStatus = "DepositDue";
+                existingPending.ExpiresAtUtc = null;
+                _unitOfWork.Appointments.Update(existingPending);
+                await _unitOfWork.SaveAsync();
+            }
+            else
+            {
+                existingPending.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(31);
+                _unitOfWork.Appointments.Update(existingPending);
+                await _unitOfWork.SaveAsync();
+            }
+
+            return Ok(new
+            {
+                message = isClinicPay
+                    ? "Appointment confirmed with deposit due at the clinic."
+                    : "Appointment initiated successfully. Please complete payment.",
+                booking = new BookingResponseDto
+                {
+                    AppointmentId = existingPending.Id,
+                    BookingReferenceCode = existingPending.BookingReferenceCode,
+                    TotalFee = existingPending.TotalFee,
+                    DepositAmount = existingPending.DepositAmount,
+                    PaymentStatus = existingPending.PaymentStatus,
+                    Status = existingPending.Status,
+                    ExpiresAtUtc = existingPending.ExpiresAtUtc
+                }
+            });
+        }
+
+        if (slotAlreadyBooked)
+        {
+            return Conflict(new
+            {
+                message = "This appointment slot is already booked."
+            });
+        }
 
         var appointment = new Appointment
         {
@@ -462,9 +507,9 @@ public class BookingController : ControllerBase
 
             TimeSlot = timeSlot,
 
-            Status = "PendingPayment",
+            Status = isClinicPay ? "Pending" : "PendingPayment",
 
-            PaymentStatus = "Pending",
+            PaymentStatus = isClinicPay ? "DepositDue" : "Pending",
 
             TotalFee = totalFee,
 
@@ -473,7 +518,7 @@ public class BookingController : ControllerBase
             BookingReferenceCode =
                 Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
 
-            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(31)
+            ExpiresAtUtc = isClinicPay ? null : DateTime.UtcNow.AddMinutes(31)
         };
 
         await _unitOfWork.Appointments.AddAsync(appointment);

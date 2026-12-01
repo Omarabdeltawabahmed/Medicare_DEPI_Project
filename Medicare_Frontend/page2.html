@@ -180,16 +180,7 @@
                     ></span
                   ></label
                 >
-                <button
-                  type="button"
-                  id="stripeBtn"
-                  class="btn o"
-                  style="width: 100%; margin-top: 12px"
-                  data-i18n="pay.stripe"
-                >
-                  Pay Deposit via Stripe
-                </button>
-                <p class="hint" style="margin-top: 6px" data-i18n="pay.note">
+                <p class="hint" style="margin-top: 10px" data-i18n="pay.note">
                   Secure online payment powered by Stripe Checkout. A 25% deposit is processed to confirm and hold your appointment slot.
                 </p>
                 <div class="sum" id="sumBox" aria-live="polite"></div>
@@ -199,7 +190,6 @@
                   class="btn"
                   id="submitBtn"
                   style="width: 100%; margin-top: 12px"
-                  data-i18n="b.confirm"
                 >
                   Confirm booking
                 </button>
@@ -252,6 +242,104 @@
         </div>
       </section>
     </main>
+
+    <!-- ===== Stripe Card Checkout Modal ===== -->
+    <div class="stripe-backdrop" id="stripeModalBackdrop" hidden>
+      <div
+        class="stripe-modal"
+        id="stripeModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stripeModalTitle"
+        tabindex="-1"
+      >
+        <div class="stripe-head">
+          <div>
+            <span class="stripe-badge">Stripe Checkout</span>
+            <h2 id="stripeModalTitle" data-i18n="modal.title">Pay Appointment Deposit</h2>
+            <p class="hint" id="stripeModalSub" data-i18n="modal.sub">
+              Complete your 25% deposit payment to immediately confirm your visit.
+            </p>
+          </div>
+          <button type="button" class="stripe-close" id="stripeModalClose" aria-label="Close">×</button>
+        </div>
+
+        <div class="stripe-summary" id="stripeModalSummary">
+          <div><small data-i18n="modal.doc">Doctor</small><b id="smDoctor">–</b></div>
+          <div><small data-i18n="modal.when">Date & Time</small><b id="smDateTime">–</b></div>
+          <div><small data-i18n="modal.dep">25% Deposit</small><b id="smDeposit">–</b></div>
+        </div>
+
+        <div class="stripe-err" id="cardModalError" role="alert" hidden></div>
+
+        <form id="stripeCardForm" novalidate>
+          <div class="f">
+            <label for="cardName" data-i18n="modal.holder">Cardholder Name</label>
+            <input id="cardName" autocomplete="cc-name" maxlength="80" placeholder="Full name on card" data-i18n-ph="modal.holderPh" aria-describedby="eCardName" />
+            <div class="err" id="eCardName" aria-live="polite"></div>
+          </div>
+
+          <div class="f">
+            <label for="cardNumber" data-i18n="modal.num">Card Number</label>
+            <div class="card-num-wrap">
+              <input
+                id="cardNumber"
+                dir="ltr"
+                inputmode="numeric"
+                autocomplete="cc-number"
+                maxlength="19"
+                placeholder="4242 4242 4242 4242"
+                aria-describedby="eCardNumber"
+              />
+              <span class="card-brand" id="cardBrandBadge">CARD</span>
+            </div>
+            <div class="err" id="eCardNumber" aria-live="polite"></div>
+          </div>
+
+          <div class="row">
+            <div class="f">
+              <label for="cardExpiry" data-i18n="modal.exp">Expiry Date (MM/YY)</label>
+              <input
+                id="cardExpiry"
+                dir="ltr"
+                inputmode="numeric"
+                autocomplete="cc-exp"
+                maxlength="5"
+                placeholder="12/28"
+                aria-describedby="eCardExpiry"
+              />
+              <div class="err" id="eCardExpiry" aria-live="polite"></div>
+            </div>
+            <div class="f">
+              <label for="cardCvc" data-i18n="modal.cvc">CVC</label>
+              <input
+                id="cardCvc"
+                dir="ltr"
+                inputmode="numeric"
+                autocomplete="cc-csc"
+                maxlength="4"
+                placeholder="424"
+                aria-describedby="eCardCvc"
+              />
+              <div class="err" id="eCardCvc" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <p class="hint" style="margin-bottom: 12px" data-i18n="modal.secNote">
+            Your payment details are verified securely via Stripe Checkout simulation.
+          </p>
+
+          <div class="stripe-actions">
+            <button type="button" class="btn o" id="stripeModalCancel" data-i18n="modal.cancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn" id="stripeModalPayBtn">
+              Pay Deposit Now
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <footer>
       <div class="wrap">

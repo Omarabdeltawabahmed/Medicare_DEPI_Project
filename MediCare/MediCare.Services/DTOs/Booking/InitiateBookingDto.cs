@@ -13,4 +13,6 @@ public class InitiateBookingDto
 
     [Required]
     public string TimeSlot { get; set; } = string.Empty;
+
+    public string? PaymentMethod { get; set; }
 }

@@ -217,6 +217,7 @@ function clearAuthSession() {
       localStorage.removeItem(k);
       sessionStorage.removeItem(k);
     });
+    sessionStorage.removeItem("medicareChat");
   } catch (e) { /* ignore */ }
 }
 

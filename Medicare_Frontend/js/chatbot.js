@@ -23,7 +23,63 @@
     maxStored: 40, // messages remembered while the tab stays open
   };
 
-  if (document.body.getAttribute("data-chat") === "off") return;
+  function isPublicAuthPage() {
+    var body = document.body;
+    if (body) {
+      if (body.getAttribute("data-chat") === "off") return true;
+      var page = String(body.getAttribute("data-page") || "").trim().toLowerCase();
+      if (page === "login" || page === "register" || page === "create-account") return true;
+    }
+    var path = String((typeof window !== "undefined" && window.location && window.location.pathname) || "").toLowerCase();
+    var file = path.split("/").pop() || "";
+    return (
+      file === "login.html" ||
+      file === "register.html" ||
+      path.indexOf("create-account") !== -1 ||
+      path.endsWith("/login.html") ||
+      path.endsWith("/register.html")
+    );
+  }
+
+  function hasValidAuthSession() {
+    try {
+      var token = null;
+      if (typeof window !== "undefined" && typeof window.getToken === "function") {
+        token = window.getToken();
+      } else {
+        token =
+          localStorage.getItem("medicare_token") ||
+          sessionStorage.getItem("medicare_token") ||
+          localStorage.getItem("medicareToken") ||
+          sessionStorage.getItem("medicareToken") ||
+          localStorage.getItem("token") ||
+          localStorage.getItem("medicareUserToken");
+        if (token && typeof window !== "undefined" && typeof window.isTokenExpired === "function" && window.isTokenExpired(token)) {
+          token = null;
+        }
+      }
+      if (!token) return false;
+
+      var user = null;
+      if (typeof window !== "undefined" && typeof window.getCurrentUser === "function") {
+        user = window.getCurrentUser();
+      } else {
+        var rawUser = localStorage.getItem("medicareCurrentUser") || sessionStorage.getItem("medicareCurrentUser");
+        user = rawUser ? JSON.parse(rawUser) : null;
+      }
+      return Boolean(user && (user.id || user.email || user.role || (Array.isArray(user.roles) && user.roles.length > 0)));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (isPublicAuthPage() || !hasValidAuthSession()) {
+    var existingChat = document.getElementById("mcChat");
+    if (existingChat && existingChat.parentNode) {
+      existingChat.parentNode.removeChild(existingChat);
+    }
+    return;
+  }
 
   /* ---------------- texts ---------------- */
   var TXT = {
@@ -189,6 +245,9 @@
 
   /* ---------------- talking to the backend ---------------- */
   function getApiBase() {
+    if (typeof window !== "undefined" && typeof window.getApiBaseUrl === "function") {
+      return String(window.getApiBaseUrl()).replace(/\/$/, "");
+    }
     if (typeof window !== "undefined" && window.API_BASE_URL) {
       return String(window.API_BASE_URL).replace(/\/$/, "");
     }
@@ -196,30 +255,46 @@
   }
 
   function callApi(text, mode) {
-    var base = getApiBase();
-    var url = base + (mode === "medicine" ? CONFIG.endpoints.medicine : CONFIG.endpoints.chat);
+    var endpoint = mode === "medicine" ? CONFIG.endpoints.medicine : CONFIG.endpoints.chat;
     var body = mode === "medicine" ? { medicineName: text } : { userMessage: text };
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, CONFIG.timeoutMs) : null;
 
-    var headers = { "Content-Type": "application/json" };
-    try {
-      var token = localStorage.getItem("token") || localStorage.getItem("medicareUserToken");
-      if (token) {
-        headers["Authorization"] = "Bearer " + token;
-      }
-    } catch (e) {}
+    var requestPromise;
+    if (typeof window !== "undefined" && typeof window.apiFetch === "function") {
+      requestPromise = window.apiFetch(endpoint, {
+        method: "POST",
+        body: JSON.stringify(body),
+        signal: ctl ? ctl.signal : undefined,
+      });
+    } else {
+      var url = getApiBase() + endpoint;
+      var headers = { "Content-Type": "application/json" };
+      try {
+        var token = (typeof window.getToken === "function" ? window.getToken() : null) ||
+          localStorage.getItem("medicare_token") ||
+          sessionStorage.getItem("medicare_token") ||
+          localStorage.getItem("medicareToken") ||
+          sessionStorage.getItem("medicareToken") ||
+          localStorage.getItem("token") ||
+          localStorage.getItem("medicareUserToken");
+        if (token) {
+          headers["Authorization"] = "Bearer " + token;
+        }
+      } catch (e) {}
 
-    return fetch(url, {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify(body),
-      signal: ctl ? ctl.signal : undefined,
-    })
-      .then(function (r) {
+      requestPromise = fetch(url, {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify(body),
+        signal: ctl ? ctl.signal : undefined,
+      }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
-      })
+      });
+    }
+
+    return requestPromise
       .then(function (j) {
         var out = mode === "medicine" ? (j.info || j.reply || j.message) : (j.reply || j.info || j.message);
         if (!out) throw new Error("Empty reply");
