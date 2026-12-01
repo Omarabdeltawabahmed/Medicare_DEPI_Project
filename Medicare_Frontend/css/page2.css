@@ -293,6 +293,17 @@
       [aria-invalid="true"] {
         border-color: var(--er);
       }
+      [aria-invalid="true"]:focus,
+      [aria-invalid="true"]:focus-visible,
+      html[data-theme="dark"] [aria-invalid="true"]:focus,
+      html[data-theme="dark"] [aria-invalid="true"]:focus-visible {
+        border-color: var(--er);
+        box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.2);
+      }
+      .stripe-modal .err {
+        margin-top: 4px;
+        font-weight: 500;
+      }
       .f {
         margin-bottom: 14px;
       }
@@ -485,6 +496,10 @@
         background: var(--l);
         border-radius: 12px;
         padding: 10px 14px;
+        min-width: 0;
+      }
+      .sd div.sd-wide {
+        grid-column: 1 / -1;
       }
       .sd small {
         display: block;
@@ -493,6 +508,24 @@
       }
       .sd b {
         color: var(--d);
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      .sd-tx-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+      }
+      .sd b.sd-tx {
+        font-family: "Courier New", monospace;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        direction: ltr;
+        user-select: all;
       }
       .how {
         display: grid;
@@ -562,5 +595,144 @@
           transition: none !important;
           scroll-behavior: auto !important;
         }
+      }
+      /* Stripe Checkout Modal */
+      .stripe-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.62);
+        backdrop-filter: blur(4px);
+        z-index: 1200;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+      .stripe-modal {
+        background: var(--mc-surface);
+        color: var(--tx);
+        border: 1px solid var(--bd);
+        border-radius: 18px;
+        box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+        max-width: 500px;
+        width: 100%;
+        max-height: 92vh;
+        overflow-y: auto;
+        padding: 24px;
+      }
+      .stripe-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .stripe-badge {
+        display: inline-block;
+        background: #635bff;
+        color: #fff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 3px 9px;
+        border-radius: 999px;
+        margin-bottom: 6px;
+      }
+      .stripe-head h2 {
+        margin: 0 0 4px;
+        font-size: 1.25rem;
+      }
+      .stripe-close {
+        background: transparent;
+        border: 1px solid var(--bd);
+        color: var(--mu);
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        font-size: 1.3rem;
+        line-height: 1;
+        cursor: pointer;
+        flex: none;
+      }
+      .stripe-close:hover {
+        color: var(--d);
+        border-color: var(--p);
+      }
+      .stripe-summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        background: var(--l);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 520px) {
+        .stripe-summary {
+          grid-template-columns: 1fr;
+        }
+      }
+      .stripe-summary small {
+        display: block;
+        color: var(--mu);
+        font-size: 0.75rem;
+      }
+      .stripe-summary b {
+        color: var(--d);
+        font-size: 0.9rem;
+      }
+      .stripe-err {
+        background: var(--mc-err-bg, #fdecec);
+        border: 1px solid var(--mc-err-bd, #f5c2c0);
+        color: var(--er);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        margin-bottom: 14px;
+      }
+      .card-num-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .card-num-wrap input {
+        padding-right: 92px;
+        font-family: "Courier New", monospace;
+        letter-spacing: 0.04em;
+      }
+      [dir="rtl"] .card-num-wrap input {
+        padding-right: 13px;
+        padding-left: 92px;
+      }
+      .card-brand {
+        position: absolute;
+        right: 10px;
+        background: var(--l);
+        color: var(--d);
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        padding: 3px 8px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        pointer-events: none;
+      }
+      [dir="rtl"] .card-brand {
+        right: auto;
+        left: 10px;
+      }
+      .stripe-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+      .stripe-actions .btn {
+        flex: 1;
+      }
+      .tag.warn {
+        background: var(--mc-warn-bg);
+        color: var(--mc-warn-tx);
       }
     

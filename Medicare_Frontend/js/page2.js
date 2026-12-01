@@ -73,16 +73,22 @@
             "pay.dep": "Required deposit (25%)",
             "pay.bal": "Remaining balance (75%)",
             "pay.stripeTitle": "Pay with Stripe Checkout",
-            "pay.striped": "Direct redirect to Stripe Checkout session (25% deposit).",
+            "pay.striped": "Online payment with Stripe (25% deposit required to confirm).",
             "pay.status": "Payment status",
             "pay.demo": "Pay deposit with Stripe Checkout",
             "pay.demod": "Online payment with Stripe (25% deposit required to confirm).",
             "pay.later": "Pay deposit later at the clinic",
             "pay.laterd": "Deposit stays “Due”.",
             "pay.stripe": "Pay Deposit via Stripe",
+            "pay.stripePay": "Pay {amount} EGP via Stripe",
+            "pay.clinicConfirm": "Confirm Booking (Pay at Clinic)",
             "pay.note":
               "Secure online payment powered by Stripe Checkout. A 25% deposit is processed to confirm and hold your appointment slot.",
             "ps.Deposit Due": "Deposit due",
+            "ps.DepositDue": "Due",
+            "ps.PayAtClinic": "Pay at Clinic",
+            "ps.DepositPaid": "Deposit Paid",
+            "ps.Deposit Paid": "Deposit Paid",
             "ps.Demo Deposit Paid": "Deposit Paid",
             "pm.demo": "Stripe Checkout",
             "pm.none": "None",
@@ -91,10 +97,35 @@
             "sum.at": "at",
             "b.confirm": "Confirm booking",
             "b.proc": "Processing payment…",
+            "b.reserving": "Reserving slot…",
+            "modal.title": "Pay Appointment Deposit",
+            "modal.sub": "Complete your 25% deposit payment to immediately confirm your visit.",
+            "modal.doc": "Doctor",
+            "modal.when": "Date & Time",
+            "modal.dep": "25% Deposit",
+            "modal.holder": "Cardholder Name",
+            "modal.holderPh": "Full name on card",
+            "modal.num": "Card Number",
+            "modal.exp": "Expiry Date (MM/YY)",
+            "modal.cvc": "CVC",
+            "modal.payNow": "Pay {amount} EGP Now",
+            "modal.paying": "Verifying balance & processing…",
+            "modal.cancel": "Cancel",
+            "modal.secNote": "Your payment details are verified securely via Stripe Checkout simulation.",
+            "modal.errName": "Please enter the cardholder's full name.",
+            "modal.errNum": "Card number must be 16 digits.",
+            "modal.errExp": "Enter a valid future expiry date (MM/YY).",
+            "modal.errCvc": "Enter a valid 3 or 4-digit CVC.",
             "ok.h": "Booking request saved",
+            "ok.hConfirmed": "Booking & Deposit Confirmed",
             "ok.id": "Your booking ID",
+            "ok.tx": "Transaction ID",
             "ok.note":
-              "Status: Pending – the clinic must confirm it. No SMS or email has been sent. Keep your booking ID.",
+              "Status: Pending – the clinic must confirm it. Keep your booking ID.",
+            "ok.noteDue":
+              "Your booking is saved with Deposit Due at the clinic. Keep your booking ID for check-in.",
+            "ok.noteConfirmed":
+              "Your 25% deposit has been paid via Stripe Checkout and your appointment is Confirmed.",
             "ok.patient": "Patient",
             "ok.doctor": "Doctor",
             "ok.spec": "Specialty",
@@ -108,6 +139,8 @@
             "ok.portal": "Open Patient Portal",
             "ok.demo": "",
             "st.Pending": "Pending",
+            "st.PendingPayment": "Pending",
+            "st.Confirmed": "Confirmed",
             egp: "EGP",
             "how.h": "How booking works",
             "how.t1": "Enter your details",
@@ -203,16 +236,22 @@
             "pay.dep": "العربون المطلوب (٢٥٪)",
             "pay.bal": "المتبقي (٧٥٪)",
             "pay.stripeTitle": "الدفع عبر Stripe",
-            "pay.striped": "تحويل مباشر إلى بوابة Stripe Checkout الآمنة (عربون ٢٥٪).",
+            "pay.striped": "دفع إلكتروني آمن عبر Stripe (عربون ٢٥٪ لتأكيد الحجز).",
             "pay.status": "حالة الدفع",
             "pay.demo": "دفع العربون بواسطة Stripe Checkout",
             "pay.demod": "دفع إلكتروني آمن بواسطة Stripe (عربون ٢٥٪ لتأكيد الحجز).",
             "pay.later": "دفع العربون لاحقًا في العيادة",
             "pay.laterd": "يبقى العربون «مستحقًا».",
             "pay.stripe": "دفع العربون عبر Stripe",
+            "pay.stripePay": "ادفع {amount} ج.م عبر Stripe",
+            "pay.clinicConfirm": "تأكيد الحجز (الدفع في العيادة)",
             "pay.note":
               "دفع إلكتروني آمن بواسطة Stripe Checkout. يتم تحصيل عربون بنسبة ٢٥٪ لتأكيد حجز الموعد.",
             "ps.Deposit Due": "العربون مستحق",
+            "ps.DepositDue": "مستحق",
+            "ps.PayAtClinic": "الدفع في العيادة",
+            "ps.DepositPaid": "تم دفع العربون",
+            "ps.Deposit Paid": "تم دفع العربون",
             "ps.Demo Deposit Paid": "تم دفع العربون",
             "pm.demo": "بطاقة ائتمان (Stripe)",
             "pm.none": "لا يوجد",
@@ -220,11 +259,36 @@
             "sum.on": "في",
             "sum.at": "الساعة",
             "b.confirm": "تأكيد الحجز",
-            "b.proc": "جارٍ الانتقال إلى بوابة الدفع…",
+            "b.proc": "جارٍ معالجة الدفع…",
+            "b.reserving": "جارٍ حجز الموعد…",
+            "modal.title": "دفع عربون الموعد",
+            "modal.sub": "أكمل دفع عربون ٢٥٪ لتأكيد زيارتك فوراً.",
+            "modal.doc": "الطبيب",
+            "modal.when": "التاريخ والوقت",
+            "modal.dep": "العربون (٢٥٪)",
+            "modal.holder": "اسم حامل البطاقة",
+            "modal.holderPh": "الاسم الكامل كما على البطاقة",
+            "modal.num": "رقم البطاقة",
+            "modal.exp": "تاريخ الانتهاء (MM/YY)",
+            "modal.cvc": "رمز الأمان CVC",
+            "modal.payNow": "ادفع {amount} ج.م الآن",
+            "modal.paying": "جارٍ التحقق من الرصيد والدفع…",
+            "modal.cancel": "إلغاء",
+            "modal.secNote": "يتم التحقق من بيانات بطاقتك بأمان عبر محاكاة Stripe Checkout.",
+            "modal.errName": "يرجى إدخال الاسم الكامل لحامل البطاقة.",
+            "modal.errNum": "يجب أن يتكون رقم البطاقة من ١٦ رقمًا.",
+            "modal.errExp": "أدخل تاريخ انتهاء صالحًا ومستقبليًا بصيغة MM/YY.",
+            "modal.errCvc": "أدخل رمز أمان CVC صحيحًا من ٣ أو ٤ أرقام.",
             "ok.h": "تم حفظ طلب الحجز",
+            "ok.hConfirmed": "تم تأكيد الحجز ودفع العربون",
             "ok.id": "رقم الحجز الخاص بك",
+            "ok.tx": "رقم المعاملة",
             "ok.note":
-              "الحالة: قيد الانتظار – يجب أن تؤكده العيادة. لم يتم إرسال أي رسالة نصية أو بريد إلكتروني. احتفظ برقم الحجز.",
+              "الحالة: قيد الانتظار – احتفظ برقم الحجز الخاص بك.",
+            "ok.noteDue":
+              "تم حفظ حجزك مع استحقاق دفع العربون في العيادة. احتفظ برقم الحجز عند الحضور.",
+            "ok.noteConfirmed":
+              "تم دفع عربون ٢٥٪ بنجاح عبر Stripe وتأكيد موعدك.",
             "ok.patient": "المريض",
             "ok.doctor": "الطبيب",
             "ok.spec": "التخصص",
@@ -238,6 +302,8 @@
             "ok.portal": "فتح بوابة المريض",
             "ok.demo": "",
             "st.Pending": "قيد الانتظار",
+            "st.PendingPayment": "قيد الانتظار",
+            "st.Confirmed": "مؤكد",
             egp: "ج.م",
             "how.h": "كيف يعمل الحجز",
             "how.t1": "أدخل بياناتك",
@@ -813,23 +879,25 @@
           var checked = document.querySelector("input[name=pm]:checked");
           return checked ? checked.value : "stripe";
         }
+        function formatSubmitLabel() {
+          var f = fees(),
+            isStripe = payMode() === "stripe";
+          return isStripe
+            ? t("pay.stripePay").replace("{amount}", String(f.dep))
+            : t("pay.clinicConfirm");
+        }
         function renderPay() {
           var f = fees(),
             isStripe = payMode() === "stripe";
           $("#pFee").textContent = money(f.fee);
           $("#pDep").textContent = money(f.dep);
           $("#pBal").textContent = money(f.bal);
-          $("#pStat").textContent = t(
-            "ps." + (isStripe ? "Demo Deposit Paid" : "Deposit Due"),
-          );
-          var stripeBtn = $("#stripeBtn");
-          if (stripeBtn) {
-            stripeBtn.style.display = isStripe ? "block" : "none";
-            stripeBtn.textContent = t("pay.stripe");
-          }
+          $("#pStat").textContent = isStripe
+            ? t("ps.Deposit Due")
+            : t("ok.dep") + ": " + money(f.dep) + " " + t("ps.DepositDue");
           var submitBtn = $("#submitBtn");
           if (submitBtn) {
-            submitBtn.textContent = isStripe ? t("pay.stripe") : t("b.confirm");
+            submitBtn.textContent = formatSubmitLabel();
           }
           $("#sumBox").textContent =
             sel && selTime
@@ -847,6 +915,7 @@
           renderCal();
           renderSlots();
           renderPay();
+          updateStripeModalTexts();
         }
         $("#cal").addEventListener("click", function (e) {
           var b = e.target.closest(".day[data-k]");
@@ -877,20 +946,6 @@
         document.querySelectorAll("input[name=pm]").forEach(function (r) {
           r.addEventListener("change", renderPay);
         });
-        var stripeBtnEl = $("#stripeBtn");
-        if (stripeBtnEl) {
-          stripeBtnEl.addEventListener("click", function () {
-            var stripeRadio = document.querySelector("input[name=pm][value=stripe]");
-            if (stripeRadio) stripeRadio.checked = true;
-            renderPay();
-            var bform = $("#bform");
-            if (bform && typeof bform.requestSubmit === "function") {
-              bform.requestSubmit();
-            } else if ($("#submitBtn")) {
-              $("#submitBtn").click();
-            }
-          });
-        }
         /* ---- ids ---- */
         function newId() {
           var used = {};
@@ -924,6 +979,217 @@
           if (inp)
             $("#" + inp).setAttribute("aria-invalid", msg ? "true" : "false");
         }
+        var pendingStripeBooking = null;
+        var cardBusy = false;
+
+        function detectCardBrand(digits) {
+          if (/^4/.test(digits)) return "VISA";
+          if (/^(5[1-5]|2[2-7])/.test(digits)) return "MASTERCARD";
+          if (/^3[47]/.test(digits)) return "AMEX";
+          if (/^6(?:011|5)/.test(digits)) return "DISCOVER";
+          return "CARD";
+        }
+        function formatCardGroups(raw) {
+          var digits = String(raw || "").replace(/\D/g, "").slice(0, 16);
+          return digits.replace(/(.{4})/g, "$1 ").trim();
+        }
+        function formatExpiryInput(raw) {
+          var d = String(raw || "").replace(/\D/g, "").slice(0, 4);
+          if (d.length >= 3) return d.slice(0, 2) + "/" + d.slice(2);
+          return d;
+        }
+        function clearCardFieldErrors() {
+          setErr("eCardName", "", "cardName");
+          setErr("eCardNumber", "", "cardNumber");
+          setErr("eCardExpiry", "", "cardExpiry");
+          setErr("eCardCvc", "", "cardCvc");
+        }
+        function isValidExpiry(exp) {
+          var m = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(String(exp || "").trim());
+          if (!m) return false;
+          var month = parseInt(m[1], 10);
+          var year = 2000 + parseInt(m[2], 10);
+          var now = new Date();
+          return year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth() + 1);
+        }
+        function showModalError(msg) {
+          var box = $("#cardModalError");
+          if (!box) return;
+          if (!msg) {
+            box.hidden = true;
+            box.textContent = "";
+          } else {
+            box.hidden = false;
+            box.textContent = msg;
+          }
+        }
+        function updateStripeModalTexts() {
+          var payBtn = $("#stripeModalPayBtn");
+          if (payBtn && !cardBusy) {
+            var amt = pendingStripeBooking ? pendingStripeBooking.depositAmount : fees().dep;
+            payBtn.textContent = t("modal.payNow").replace("{amount}", String(amt));
+          }
+          if (pendingStripeBooking) {
+            if ($("#smDoctor")) $("#smDoctor").textContent = dName();
+            if ($("#smDateTime")) $("#smDateTime").textContent = fmtDate(pendingStripeBooking.date) + " · " + fmtTime(pendingStripeBooking.time);
+            if ($("#smDeposit")) $("#smDeposit").textContent = money(pendingStripeBooking.depositAmount);
+          }
+        }
+        function openStripeModal(bookingData) {
+          pendingStripeBooking = bookingData;
+          showModalError("");
+          clearCardFieldErrors();
+          var holder = $("#cardName");
+          if (holder && !holder.value.trim() && bookingData.patientName) {
+            holder.value = bookingData.patientName;
+          }
+          updateStripeModalTexts();
+          var bd = $("#stripeModalBackdrop");
+          if (bd) {
+            bd.hidden = false;
+            setTimeout(function () {
+              if ($("#cardNumber") && !$("#cardNumber").value) $("#cardNumber").focus();
+              else if ($("#stripeModal")) $("#stripeModal").focus();
+            }, 30);
+          }
+        }
+        function closeStripeModal() {
+          if (cardBusy) return;
+          var bd = $("#stripeModalBackdrop");
+          if (bd) bd.hidden = true;
+          showModalError("");
+          clearCardFieldErrors();
+        }
+
+        if ($("#cardName")) {
+          $("#cardName").addEventListener("input", function (e) {
+            if (e.target.value.trim().length >= 3) {
+              setErr("eCardName", "", "cardName");
+            }
+          });
+        }
+        if ($("#cardNumber")) {
+          $("#cardNumber").addEventListener("input", function (e) {
+            var formatted = formatCardGroups(e.target.value);
+            e.target.value = formatted;
+            var digits = formatted.replace(/\D/g, "");
+            var badge = $("#cardBrandBadge");
+            if (badge) badge.textContent = detectCardBrand(digits);
+            if (digits.length === 16) {
+              setErr("eCardNumber", "", "cardNumber");
+            }
+          });
+        }
+        if ($("#cardExpiry")) {
+          $("#cardExpiry").addEventListener("input", function (e) {
+            e.target.value = formatExpiryInput(e.target.value);
+            if (isValidExpiry(e.target.value)) {
+              setErr("eCardExpiry", "", "cardExpiry");
+            }
+          });
+        }
+        if ($("#cardCvc")) {
+          $("#cardCvc").addEventListener("input", function (e) {
+            e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+            if (e.target.value.length >= 3 && e.target.value.length <= 4) {
+              setErr("eCardCvc", "", "cardCvc");
+            }
+          });
+        }
+        if ($("#stripeModalClose")) $("#stripeModalClose").addEventListener("click", closeStripeModal);
+        if ($("#stripeModalCancel")) $("#stripeModalCancel").addEventListener("click", closeStripeModal);
+        if ($("#stripeModalBackdrop")) {
+          $("#stripeModalBackdrop").addEventListener("click", function (e) {
+            if (e.target === $("#stripeModalBackdrop")) closeStripeModal();
+          });
+        }
+        document.addEventListener("keydown", function (e) {
+          var bd = $("#stripeModalBackdrop");
+          if (e.key === "Escape" && bd && !bd.hidden) closeStripeModal();
+        });
+
+        if ($("#stripeCardForm")) {
+          $("#stripeCardForm").addEventListener("submit", async function (e) {
+            e.preventDefault();
+            if (cardBusy || !pendingStripeBooking) return;
+
+            var holder = ($("#cardName").value || "").trim();
+            var digits = ($("#cardNumber").value || "").replace(/\D/g, "");
+            var expiry = ($("#cardExpiry").value || "").trim();
+            var cvc = ($("#cardCvc").value || "").replace(/\D/g, "");
+
+            showModalError("");
+            var cardOk = true;
+            function chkCard(cond, errId, msg, inpId) {
+              setErr(errId, cond ? "" : msg, inpId);
+              if (!cond) cardOk = false;
+            }
+
+            chkCard(holder.length >= 3, "eCardName", t("modal.errName"), "cardName");
+            chkCard(digits.length === 16, "eCardNumber", t("modal.errNum"), "cardNumber");
+            chkCard(isValidExpiry(expiry), "eCardExpiry", t("modal.errExp"), "cardExpiry");
+            chkCard(cvc.length >= 3 && cvc.length <= 4, "eCardCvc", t("modal.errCvc"), "cardCvc");
+
+            if (!cardOk) {
+              var firstBad = document.querySelector("#stripeCardForm [aria-invalid=true]");
+              if (firstBad) firstBad.focus();
+              return;
+            }
+            cardBusy = true;
+            var payBtn = $("#stripeModalPayBtn");
+            var cancelBtn = $("#stripeModalCancel");
+            var closeBtn = $("#stripeModalClose");
+            if (payBtn) {
+              payBtn.disabled = true;
+              payBtn.textContent = t("modal.paying");
+            }
+            if (cancelBtn) cancelBtn.disabled = true;
+            if (closeBtn) closeBtn.disabled = true;
+
+            try {
+              var res = await window.apiFetch("/api/payments/process-deposit", {
+                method: "POST",
+                body: JSON.stringify({
+                  appointmentId: Number(pendingStripeBooking.appointmentId),
+                  cardholderName: holder,
+                  cardNumber: digits,
+                  expiryDate: expiry,
+                  cvc: cvc
+                })
+              });
+
+              var finalized = Object.assign({}, pendingStripeBooking, {
+                status: (res && res.status) || "Confirmed",
+                paymentStatus: (res && res.paymentStatus) || "DepositPaid",
+                transactionId: (res && res.transactionId) || "",
+                amountPaid: (res && res.amountPaid) || pendingStripeBooking.depositAmount
+              });
+
+              sessionStorage.setItem("lastBooking", JSON.stringify(finalized));
+              lastRec = finalized;
+              pendingStripeBooking = null;
+              cardBusy = false;
+              if (payBtn) payBtn.disabled = false;
+              if (cancelBtn) cancelBtn.disabled = false;
+              if (closeBtn) closeBtn.disabled = false;
+              closeStripeModal();
+              remoteSlotsCache = {};
+              toast(t("ok.hConfirmed"));
+              showDone();
+            } catch (payErr) {
+              cardBusy = false;
+              if (payBtn) {
+                payBtn.disabled = false;
+                payBtn.textContent = t("modal.payNow").replace("{amount}", String(pendingStripeBooking.depositAmount));
+              }
+              if (cancelBtn) cancelBtn.disabled = false;
+              if (closeBtn) closeBtn.disabled = false;
+              var errMsg = (payErr && payErr.data && payErr.data.message) || (payErr && payErr.userMessage) || (payErr && payErr.message) || "Payment declined. Please check your card and try again.";
+              showModalError(errMsg);
+            }
+          });
+        }
+
         $("#bform").addEventListener("submit", async function (e) {
           e.preventDefault();
           if (busy) return;
@@ -978,17 +1244,15 @@
           var mode = payMode();
           busy = true;
           var btn = $("#submitBtn");
-          var sBtn = $("#stripeBtn");
           btn.disabled = true;
-          if (sBtn) sBtn.disabled = true;
-          btn.textContent = mode === "stripe" ? "Connecting to Stripe Checkout…" : "Processing booking…";
-          if (sBtn) sBtn.textContent = "Connecting to Stripe Checkout…";
+          btn.textContent = mode === "stripe" ? t("b.reserving") : t("b.proc");
 
           try {
             var bookingPayload = {
               doctorId: Number(doc.id),
               appointmentDate: sel,
-              timeSlot: selTime
+              timeSlot: selTime,
+              paymentMethod: mode
             };
 
             var bookingRes = null;
@@ -1009,7 +1273,7 @@
 
             var f = fees();
             var bookingData = {
-              id: apptId,
+              id: refCode,
               appointmentId: apptId,
               bookingReferenceCode: refCode,
               doctorId: Number(doc.id),
@@ -1026,48 +1290,30 @@
               email: em,
               phone: ph,
               reason: re,
-              status: (bInfo && bInfo.status) || "PendingPayment",
-              paymentStatus: mode === "stripe" ? "Deposit Paid" : "Deposit Due"
+              status: (bInfo && bInfo.status) || (mode === "stripe" ? "PendingPayment" : "Pending"),
+              paymentStatus: (bInfo && bInfo.paymentStatus) || (mode === "stripe" ? "Pending" : "DepositDue")
             };
 
             sessionStorage.setItem("lastBooking", JSON.stringify(bookingData));
-            lastRec = bookingData;
+
+            busy = false;
+            btn.disabled = false;
+            btn.textContent = formatSubmitLabel();
 
             if (mode === "stripe") {
-              btn.textContent = "Redirecting to Stripe Checkout…";
-              if (sBtn) sBtn.textContent = "Redirecting to Stripe Checkout…";
-              try {
-                var checkoutRes = await window.apiFetch("/api/payment/create-checkout-session", {
-                  method: "POST",
-                  body: JSON.stringify({ appointmentId: apptId })
-                });
-
-                if (checkoutRes && checkoutRes.checkoutUrl) {
-                  window.location.href = checkoutRes.checkoutUrl;
-                  return;
-                }
-              } catch (stripeErr) {
-                console.warn("Stripe checkout session error:", stripeErr);
-                toast("Booking reserved! (Ref: " + refCode + "). Redirecting to confirmation…");
-                setTimeout(function() {
-                  window.location.href = "payment-success.html?ref=" + encodeURIComponent(refCode) + "&id=" + apptId;
-                }, 1000);
-                return;
-              }
+              openStripeModal(bookingData);
             } else {
-              toast("Booking reserved! (Ref: " + refCode + ").");
-              setTimeout(function() {
-                window.location.href = "payment-success.html?ref=" + encodeURIComponent(refCode) + "&id=" + apptId;
-              }, 1000);
-              return;
+              lastRec = bookingData;
+              pendingStripeBooking = null;
+              remoteSlotsCache = {};
+              toast(t("ok.h"));
+              showDone();
             }
           } catch (err) {
             console.error("Booking error:", err);
             busy = false;
             btn.disabled = false;
-            if (sBtn) sBtn.disabled = false;
-            btn.textContent = mode === "stripe" ? t("pay.stripe") : t("b.confirm");
-            if (sBtn) sBtn.textContent = t("pay.stripe");
+            btn.textContent = formatSubmitLabel();
             setErr("eForm", err.message || "An error occurred while booking. Please try another slot.");
           }
         });
@@ -1076,29 +1322,52 @@
           var r = lastRec;
           $("#mainLayout").hidden = true;
           $("#done").hidden = false;
+          var isConfirmed = String(r.status || "").toLowerCase() === "confirmed";
+          var isDue = String(r.paymentStatus || "").toLowerCase() === "depositdue";
+          var depDisplay = money(r.depositAmount);
+          var payDisplay = isDue
+            ? t("ps.PayAtClinic")
+            : (t("ps." + r.paymentStatus) || r.paymentStatus);
+          var fields = [
+            ["ok.patient", r.patientName],
+            ["ok.doctor", dName()],
+            ["ok.spec", spName(r.specialty)],
+            ["ok.date", fmtDate(r.date)],
+            ["ok.time", fmtTime(r.time)],
+            ["ok.fee", money(r.fee)],
+            ["ok.dep", depDisplay],
+            ["ok.status", t("st." + r.status) || r.status],
+            ["ok.pay", payDisplay],
+          ];
+          if (r.transactionId) {
+            fields.push(["ok.tx", r.transactionId]);
+          }
           var c =
-            '<div class="card" role="status"><span class="tag ok">✔ ' +
-            esc(t("st.Pending")) +
+            '<div class="card" role="status"><span class="tag ' +
+            (isConfirmed ? "ok" : "warn") +
+            '">✔ ' +
+            esc(t("st." + r.status) || r.status) +
             '</span><h2 style="margin-top:10px">' +
-            esc(t("ok.h")) +
+            esc(isConfirmed ? t("ok.hConfirmed") : t("ok.h")) +
             '</h2><p class="sub">' +
             esc(t("ok.id")) +
             '</p><div class="bid">' +
-            esc(r.id) +
+            esc(r.bookingReferenceCode || r.id) +
             "</div>" +
             '<div class="sd">' +
-            [
-              ["ok.patient", r.patientName],
-              ["ok.doctor", dName()],
-              ["ok.spec", spName(r.specialty)],
-              ["ok.date", fmtDate(r.date)],
-              ["ok.time", fmtTime(r.time)],
-              ["ok.fee", money(r.fee)],
-              ["ok.dep", money(r.depositAmount)],
-              ["ok.status", t("st." + r.status)],
-              ["ok.pay", t("ps." + r.paymentStatus)],
-            ]
+            fields
               .map(function (x) {
+                if (x[0] === "ok.tx") {
+                  return (
+                    '<div class="sd-wide"><small>' +
+                    esc(t(x[0])) +
+                    '</small><div class="sd-tx-row"><b class="sd-tx" id="txIdValue">' +
+                    esc(x[1]) +
+                    '</b><button type="button" class="btn o sm" id="copyTxBtn">' +
+                    (lang === "ar" ? "نسخ" : "Copy") +
+                    "</button></div></div>"
+                  );
+                }
                 return (
                   "<div><small>" +
                   esc(t(x[0])) +
@@ -1110,9 +1379,7 @@
               .join("") +
             "</div>" +
             '<div class="notice">' +
-            esc(t("ok.note")) +
-            "<br>" +
-            esc(t("ok.demo")) +
+            esc(isConfirmed ? t("ok.noteConfirmed") : t("ok.noteDue")) +
             "</div>" +
             '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px"><a class="btn" href="index.html">' +
             esc(t("ok.home")) +
@@ -1120,6 +1387,19 @@
             esc(t("ok.portal")) +
             "</a></div></div>";
           $("#done").innerHTML = c;
+          var copyBtn = $("#copyTxBtn");
+          if (copyBtn && r.transactionId) {
+            copyBtn.addEventListener("click", function () {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(r.transactionId).then(function () {
+                  copyBtn.textContent = lang === "ar" ? "تم النسخ ✓" : "Copied ✓";
+                  setTimeout(function () {
+                    copyBtn.textContent = lang === "ar" ? "نسخ" : "Copy";
+                  }, 1800);
+                }).catch(function () {});
+              }
+            });
+          }
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
         /* ---- i18n ---- */
@@ -1191,7 +1471,7 @@
             lang === "ar"
               ? "ميديكير – ملف الطبيب والحجز"
               : "MediCare – Doctor Profile & Booking";
-          $("#submitBtn").textContent = t("b.confirm");
+          $("#submitBtn").textContent = formatSubmitLabel();
           [
             "eName",
             "eEmail",

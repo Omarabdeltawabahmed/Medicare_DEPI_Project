@@ -10,7 +10,7 @@ namespace MediCare.Web.Controllers;
 
 [ApiController]
 [Route("api/ai")]
-[AllowAnonymous]
+[Authorize]
 public class AIController : ControllerBase
 {
     private readonly IGeminiService _geminiService;

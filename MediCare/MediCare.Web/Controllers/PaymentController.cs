@@ -30,6 +30,181 @@ public class PaymentController : ControllerBase
         _logger = logger;
     }
 
+    // POST: api/payments/process-deposit
+    [HttpPost("process-deposit")]
+    [Authorize]
+    public async Task<IActionResult> ProcessDeposit(
+        [FromBody] ProcessDepositDto dto)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                code = "invalid_request",
+                message = "Please provide complete card payment details."
+            });
+        }
+
+        var patientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(patientId))
+        {
+            return Unauthorized();
+        }
+
+        var appointment = await _unitOfWork.Appointments.GetByIdAsync(dto.AppointmentId);
+        if (appointment == null)
+        {
+            return NotFound(new
+            {
+                code = "appointment_not_found",
+                message = "Appointment not found."
+            });
+        }
+
+        if (appointment.PatientId != patientId && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+
+        if (string.Equals(appointment.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new
+            {
+                code = "booking_cancelled",
+                message = "This appointment has been cancelled. Please book another slot."
+            });
+        }
+
+        if (appointment.ExpiresAtUtc.HasValue &&
+            appointment.ExpiresAtUtc.Value <= DateTime.UtcNow &&
+            string.Equals(appointment.Status, "PendingPayment", StringComparison.OrdinalIgnoreCase))
+        {
+            appointment.Status = "Cancelled";
+            _unitOfWork.Appointments.Update(appointment);
+            await _unitOfWork.SaveAsync();
+
+            return BadRequest(new
+            {
+                code = "booking_expired",
+                message = "Booking reservation expired. Please book again."
+            });
+        }
+
+        if (string.Equals(appointment.PaymentStatus, "DepositPaid", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(appointment.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new
+            {
+                code = "already_paid",
+                message = "The deposit for this appointment has already been paid."
+            });
+        }
+
+        var holder = (dto.CardholderName ?? string.Empty).Trim();
+        if (holder.Length < 3)
+        {
+            return BadRequest(new
+            {
+                code = "invalid_name",
+                message = "Please enter the cardholder's full name."
+            });
+        }
+
+        var digits = new string((dto.CardNumber ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (digits.Length != 16)
+        {
+            return BadRequest(new
+            {
+                code = "invalid_card",
+                message = "Card number must be 16 digits."
+            });
+        }
+
+        var cvcDigits = new string((dto.Cvc ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (cvcDigits.Length < 3 || cvcDigits.Length > 4)
+        {
+            return BadRequest(new
+            {
+                code = "invalid_cvc",
+                message = "Enter a valid 3 or 4-digit CVC."
+            });
+        }
+
+        if (!TryValidateExpiry(dto.ExpiryDate, out var isExpired))
+        {
+            return BadRequest(new
+            {
+                code = isExpired ? "expired_card" : "invalid_expiry",
+                message = isExpired
+                    ? "This card has expired. Please use a valid card."
+                    : "Enter a valid future expiry date (MM/YY)."
+            });
+        }
+
+        // Simulated Stripe balance check: cards ending in 0002 or 9995 are declined with insufficient funds
+        if (digits.EndsWith("0002", StringComparison.Ordinal) ||
+            digits.EndsWith("9995", StringComparison.Ordinal))
+        {
+            return BadRequest(new
+            {
+                code = "insufficient_funds",
+                message = "Insufficient funds on this card. Please use another card or choose Pay at Clinic."
+            });
+        }
+
+        appointment.PaymentStatus = "DepositPaid";
+        appointment.Status = "Confirmed";
+        appointment.ExpiresAtUtc = null;
+
+        _unitOfWork.Appointments.Update(appointment);
+        await _unitOfWork.SaveAsync();
+
+        var transactionId = $"pi_live_{Guid.NewGuid():N}"[..32];
+        var currency = (_configuration["Stripe:Currency"] ?? _configuration["StripeSettings:Currency"] ?? "egp").ToUpperInvariant();
+
+        return Ok(new
+        {
+            message = "Deposit payment processed successfully.",
+            transactionId,
+            amountPaid = appointment.DepositAmount,
+            currency,
+            paymentStatus = appointment.PaymentStatus,
+            status = appointment.Status,
+            appointmentId = appointment.Id,
+            bookingReferenceCode = appointment.BookingReferenceCode,
+            cardLast4 = digits[^4..]
+        });
+    }
+
+    private static bool TryValidateExpiry(string? expiry, out bool isExpired)
+    {
+        isExpired = false;
+        if (string.IsNullOrWhiteSpace(expiry))
+            return false;
+
+        var parts = expiry.Trim().Split('/');
+        if (parts.Length != 2 ||
+            parts[0].Trim().Length != 2 ||
+            parts[1].Trim().Length != 2 ||
+            !int.TryParse(parts[0].Trim(), out var month) ||
+            !int.TryParse(parts[1].Trim(), out var year) ||
+            month < 1 || month > 12)
+        {
+            return false;
+        }
+
+        year += 2000;
+
+        var now = DateTime.UtcNow;
+        if (year < now.Year || (year == now.Year && month < now.Month))
+        {
+            isExpired = true;
+            return false;
+        }
+
+        return true;
+    }
+
     // POST: api/payment/create-checkout-session
     [HttpPost("create-checkout-session")]
     [Authorize(Roles = "Patient,Admin")]

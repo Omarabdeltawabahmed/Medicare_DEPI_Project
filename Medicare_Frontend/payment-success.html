@@ -282,8 +282,8 @@
 
         var apptId = id || (last && (last.appointmentId || last.id));
         var sessId = params.get("session_id");
-        if (apptId && window.apiFetch) {
-          window.apiFetch("/api/payment/verify?appointmentId=" + encodeURIComponent(apptId) + (sessId ? "&sessionId=" + encodeURIComponent(sessId) : "")).catch(function() {});
+        if (apptId && sessId && window.apiFetch) {
+          window.apiFetch("/api/payment/verify?appointmentId=" + encodeURIComponent(apptId) + "&sessionId=" + encodeURIComponent(sessId)).catch(function() {});
         }
 
         if (last) {
